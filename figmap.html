@@ -1,0 +1,3201 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FigmaMap Pro Enterprise - Multi-Instance Map Creator</title>
+    <!-- Tailwind CSS para design premium -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #2c2c2c;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #444;
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        .leaflet-container {
+            outline: 0;
+            background: #1e1e1e !important;
+        }
+        .figma-text-label {
+            background: transparent;
+            border: none;
+            color: #ffffff;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px #000, -1px -1px 2px #000;
+            white-space: nowrap;
+        }
+        @keyframes bounce-short {
+            0%, 100% { transform: translate(-50%, 0); }
+            50% { transform: translate(-50%, -6px); }
+        }
+        .animate-bounce-short {
+            animation: bounce-short 2s infinite ease-in-out;
+        }
+        /* Efeitos visuais Figma para as âncoras de ancoragem */
+        .figma-handle:hover div {
+            transform: scale(1.25);
+            background-color: #0c8ce9 !important;
+            border-color: #ffffff !important;
+        }
+        .figma-handle-center:hover div {
+            transform: scale(1.15);
+            box-shadow: 0 0 10px rgba(12, 140, 233, 0.6);
+        }
+    </style>
+</head>
+<body class="bg-[#1e1e1e] text-gray-200 overflow-hidden h-screen flex flex-col select-none font-sans">
+
+    <!-- Top Bar estilo Figma -->
+    <header class="h-12 bg-[#1e1e1e] border-b border-[#2c2c2c] flex items-center justify-between px-4 z-50 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-6 h-6 bg-[#0c8ce9] rounded flex items-center justify-center font-black text-xs text-white">F</div>
+            <span class="font-bold text-sm tracking-wider">FIGMA<span class="text-[#0c8ce9]">MAP</span> <span class="text-xs text-[#22c55e] font-semibold">ENTERPRISE</span></span>
+        </div>
+
+        <!-- Ferramentas Centrais de Desenho e Edição -->
+        <div class="flex items-center bg-[#2c2c2c] rounded-lg p-0.5 gap-1">
+            <button id="tool-select" class="p-1.5 rounded hover:bg-[#3e3e3e] text-gray-300 transition active" title="Selecionar Elemento (V)">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M7 2l12 11.2-4.4.8 3.4 5.6-2.2 1.3-3.4-5.6-3.4 3.1z"/></svg>
+            </button>
+            <button id="tool-pan" class="p-1.5 rounded hover:bg-[#3e3e3e] text-gray-300 transition" title="Navegar Mapa (H)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            </button>
+            <div class="w-px h-5 bg-[#3e3e3e]"></div>
+            <button id="tool-pencil" class="p-1.5 rounded hover:bg-[#3e3e3e] text-gray-300 transition" title="Pincel Livre (P)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+            </button>
+            <button id="tool-rect" class="p-1.5 rounded hover:bg-[#3e3e3e] text-gray-300 transition" title="Retângulo (R)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>
+            </button>
+            <button id="tool-circle" class="p-1.5 rounded hover:bg-[#3e3e3e] text-gray-300 transition" title="Círculo (O)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>
+            </button>
+            <button id="tool-polygon" class="p-1.5 rounded hover:bg-[#3e3e3e] text-gray-300 transition" title="Polígono (G)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4h5l9 6-3 9H5L4 4z"/></svg>
+            </button>
+            <button id="tool-text" class="p-1.5 rounded hover:bg-[#3e3e3e] text-gray-300 transition" title="Texto / Rótulo (T)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 8h6m-3-3v14m-5 0h10" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="w-px h-5 bg-[#3e3e3e]"></div>
+            <button id="tool-bounds" class="p-1.5 rounded hover:bg-[#3e3e3e] text-orange-400 transition animate-pulse" title="Delimitar Perímetro de Restrição / Limites do Mapa (D)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v16h16V4H4zm2 2h12v12H6V6z"/></svg>
+            </button>
+            <button id="tool-poi" class="p-1.5 rounded hover:bg-[#3e3e3e] text-green-400 transition" title="Adicionar Ponto de Interesse (POI)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            </button>
+            <button id="tool-route" class="p-1.5 rounded hover:bg-[#3e3e3e] text-cyan-400 transition" title="Traçar Rota Inteligente (Auto-Evitar Obstáculos & Cruza Portas)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+            </button>
+        </div>
+
+        <!-- Seletor Ativo de Piso (Indoor) -->
+        <div class="flex items-center bg-[#2c2c2c] rounded-lg p-1 gap-1">
+            <span class="text-[10px] uppercase font-bold text-gray-400 px-1.5">Piso:</span>
+            <button id="floor-down" class="px-2 py-0.5 bg-[#1e1e1e] hover:bg-[#3e3e3e] rounded text-xs font-bold">-</button>
+            <span id="current-floor-display" class="text-xs font-bold text-white px-2">0</span>
+            <button id="floor-up" class="px-2 py-0.5 bg-[#1e1e1e] hover:bg-[#3e3e3e] rounded text-xs font-bold">+</button>
+        </div>
+
+        <!-- Orquestrador & Ações Globais -->
+        <div class="flex items-center gap-2">
+            <!-- Botão Premium: Travar e Editar -->
+            <button id="btn-lock-map-edit" class="bg-[#2c2c2c] hover:bg-[#3e3e3e] border border-amber-500/50 text-amber-400 text-xs font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5" title="Travar mapa na posição atual para redimensionar, rotacionar e remodelar formas sem mover a tela">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                <span>Travar e Editar</span>
+            </button>
+
+            <button id="btn-deploy-instance" class="bg-[#22c55e] hover:bg-[#1ca850] text-black text-xs font-black px-3.5 py-1.5 rounded transition flex items-center gap-1.5 shadow-lg">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+                Publicar Mapa
+            </button>
+            <button id="btn-gps" class="bg-[#2c2c2c] hover:bg-[#3e3e3e] border border-[#3e3e3e] py-1.5 px-2 rounded-lg text-xs font-bold text-gray-200 transition flex items-center gap-1.5" title="Minha Localização">
+                <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10zM2 12h20"/></svg>
+                GPS
+            </button>
+            <select id="map-style" class="bg-[#2c2c2c] border border-[#3e3e3e] rounded text-xs px-2.5 py-1.5 text-gray-300 outline-none cursor-pointer">
+                <option value="dark">Mapa Escuro</option>
+                <option value="streets">Mapa de Ruas (Claro)</option>
+                <option value="satellite">Satélite</option>
+                <option value="terrain">Terreno</option>
+            </select>
+            <button id="btn-clear" class="bg-[#e03131] hover:bg-[#c92a2a] text-white text-xs font-bold px-3 py-1.5 rounded transition">
+                Clear
+            </button>
+        </div>
+    </header>
+
+    <!-- Área de Trabalho Principal -->
+    <div class="flex flex-1 relative overflow-hidden">
+        
+        <!-- Painel de Camadas e Instâncias (Esquerdo) -->
+        <aside class="w-64 bg-[#2c2c2c] border-r border-[#1e1e1e] flex flex-col z-40 shrink-0">
+            <!-- Tabs Esquerda -->
+            <div class="flex border-b border-[#1e1e1e] bg-[#252525] text-center text-xs font-bold">
+                <button id="tab-layers-btn" class="flex-1 py-3 text-[#0c8ce9] border-b-2 border-[#0c8ce9]">CAMADAS</button>
+                <button id="tab-instances-btn" class="flex-1 py-3 text-gray-400 hover:text-white border-b-2 border-transparent">INSTÂNCIAS (<span id="instance-badge-count">0</span>)</button>
+            </div>
+
+            <!-- Conteúdo: Camadas -->
+            <div id="tab-layers-content" class="flex-1 flex flex-col overflow-hidden">
+                <div id="layer-list" class="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1">
+                    <div class="text-xs text-gray-500 text-center py-8">Nenhum elemento desenhado</div>
+                </div>
+
+                <div class="p-3 border-t border-[#1e1e1e] bg-[#252525] space-y-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 block">Camadas Globais</span>
+                    <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+                        <input type="checkbox" id="toggle-poi-layer" checked class="rounded bg-[#1e1e1e] border-[#3e3e3e]">
+                        <span>Pontos de Interesse (POIs)</span>
+                    </label>
+                    <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+                        <input type="checkbox" id="toggle-route-layer" checked class="rounded bg-[#1e1e1e] border-[#3e3e3e]">
+                        <span>Camada de Rotas</span>
+                    </label>
+                    <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+                        <input type="checkbox" id="toggle-bounds-layer" checked class="rounded bg-[#1e1e1e] border-[#3e3e3e]">
+                        <span>Áreas Delimitadoras</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Conteúdo: Instâncias Autónomas Publicadas -->
+            <div id="tab-instances-content" class="hidden flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3 bg-[#232323]">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Mapas Especializados</span>
+                </div>
+                <div id="instance-list" class="space-y-2">
+                    <div class="text-xs text-gray-500 text-center py-6">Nenhum mapa publicado ainda. Selecione uma área e clique em "Publicar Mapa" no topo.</div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Viewport do Mapa Editor (Centro) -->
+        <main class="flex-1 relative flex flex-col">
+            <div id="map" class="w-full h-full text-white"></div>
+            
+            <!-- Indicador Flutuante do Modo Ativo -->
+            <div id="active-tool-badge" class="absolute bottom-4 left-4 z-[1000] bg-[#1e1e1e] border border-[#3e3e3e] px-3 py-1.5 rounded-full text-xs font-bold shadow-lg flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#0c8ce9] animate-pulse"></span>
+                Modo: <span id="current-tool-text">Selecionar</span>
+            </div>
+
+            <!-- Construtor Flutuante de Arquitetura Interna -->
+            <div id="indoor-builder-toolbar" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-[1000] bg-[#1e1e1e]/95 border-2 border-[#f76707] rounded-xl px-4 py-2.5 shadow-2xl flex items-center gap-3 animate-bounce-short">
+                <div class="flex flex-col">
+                    <span class="text-[9px] font-bold text-amber-500 uppercase tracking-widest">PROJETO INTERIOR:</span>
+                    <span id="indoor-parent-name" class="text-xs font-bold text-white truncate max-w-[120px]">Edifício</span>
+                </div>
+                <div class="w-px h-8 bg-[#3e3e3e]"></div>
+                <div class="flex items-center gap-1">
+                    <button id="btn-sub-wall" class="px-2 py-1.5 bg-[#2c2c2c] hover:bg-[#3e3e3e] rounded text-xs text-gray-200 font-semibold flex items-center gap-1" title="Desenhar Parede Interna">
+                        <svg class="w-3.5 h-3.5 text-stone-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18"/></svg>
+                        Parede
+                    </button>
+                    <button id="btn-sub-door" class="px-2 py-1.5 bg-[#2c2c2c] hover:bg-[#3e3e3e] rounded text-xs text-green-400 font-semibold flex items-center gap-1" title="Inserir Porta de Passagem (Snaps para as Bordas)">
+                        <svg class="w-3.5 h-3.5 text-green-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8M19 18l-4 3V3l4 3v12z"/></svg>
+                        Porta
+                    </button>
+                    <button id="btn-sub-window" class="px-2 py-1.5 bg-[#2c2c2c] hover:bg-[#3e3e3e] rounded text-xs text-cyan-400 font-semibold flex items-center gap-1" title="Posicionar Janela">
+                        <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/></svg>
+                        Janela
+                    </button>
+                    <button id="btn-sub-division" class="px-2 py-1.5 bg-[#2c2c2c] hover:bg-[#3e3e3e] rounded text-xs text-purple-400 font-semibold flex items-center gap-1" title="Demarcar Divisão / Quarto">
+                        <svg class="w-3.5 h-3.5 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                        Divisão
+                    </button>
+                    <button id="btn-sub-stairs" class="px-2 py-1.5 bg-[#2c2c2c] hover:bg-[#3e3e3e] rounded text-xs text-yellow-500 font-semibold flex items-center gap-1" title="Criar Escada de Acesso a Pisos">
+                        <svg class="w-3.5 h-3.5 text-yellow-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 21h18M3 21v-4h4v-4h4V9h4V5h5v-3"/></svg>
+                        Escada
+                    </button>
+                    <button id="btn-sub-elevator" class="px-2 py-1.5 bg-[#2c2c2c] hover:bg-[#3e3e3e] rounded text-xs text-blue-400 font-semibold flex items-center gap-1" title="Adicionar Caixa de Elevador">
+                        <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><polyline points="9 10 12 7 15 10"/><polyline points="9 14 12 17 15 14"/></svg>
+                        Elevador
+                    </button>
+                    <button id="btn-sub-exit" class="px-2 py-1.5 bg-[#2c2c2c] hover:bg-[#3e3e3e] rounded text-xs text-red-400 font-semibold flex items-center gap-1" title="Saída de Emergência">
+                        <svg class="w-3.5 h-3.5 text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+                        Emergência
+                    </button>
+                </div>
+                <div class="w-px h-8 bg-[#3e3e3e]"></div>
+                <button id="btn-stop-indoor-edit" class="bg-[#22c55e] hover:bg-[#1ca850] text-black text-xs font-black px-3 py-1.5 rounded-lg transition">
+                    Guardar BIM
+                </button>
+            </div>
+
+            <!-- Mini-Mapa Flutuante -->
+            <div id="minimap-container" class="absolute bottom-16 right-4 z-[1000] bg-[#1e1e1e] border border-[#3e3e3e] rounded-xl shadow-2xl overflow-hidden w-48 transition-all duration-300">
+                <div class="bg-[#2c2c2c] px-3 py-1.5 flex justify-between items-center border-b border-[#3e3e3e]">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Mini-Mapa</span>
+                    <div class="flex items-center gap-1">
+                        <select id="minimap-style" class="bg-[#1e1e1e] border border-[#3e3e3e] text-[9px] rounded px-1 outline-none text-gray-300">
+                            <option value="dark">Escuro</option>
+                            <option value="streets">Ruas</option>
+                            <option value="satellite">Satélite</option>
+                        </select>
+                        <button id="btn-minimap-toggle" class="text-xs hover:text-white">➖</button>
+                    </div>
+                </div>
+                <div id="minimap-body" class="h-32 w-full">
+                    <div id="minimap" class="w-full h-full"></div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Painel de Propriedades Figma (Direito) -->
+        <aside id="properties-panel" class="w-72 bg-[#2c2c2c] border-l border-[#1e1e1e] flex flex-col z-40 shrink-0">
+            <div class="p-3 border-b border-[#1e1e1e] bg-[#252525]">
+                <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Propriedades Avançadas</span>
+            </div>
+            
+            <!-- Sem seleção ativa -->
+            <div id="prop-empty" class="p-8 text-center text-xs text-gray-500 flex-1 flex flex-col items-center justify-center gap-2">
+                <svg class="w-8 h-8 opacity-40" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"/></svg>
+                <span>Seleciona uma forma para editar as propriedades.</span>
+            </div>
+
+            <!-- Formulário de Edição Ativa -->
+            <div id="prop-form" class="hidden p-4 space-y-4 flex-1 overflow-y-auto custom-scrollbar">
+                
+                <!-- Nome / Camada -->
+                <div>
+                    <label class="text-[10px] uppercase font-bold tracking-wider text-gray-500 block mb-1">Nome da Camada</label>
+                    <input type="text" id="prop-name" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded px-2.5 py-1.5 text-xs text-gray-200 focus:border-[#0c8ce9] outline-none">
+                </div>
+
+                <!-- Categoria Geográfica Avançada -->
+                <div>
+                    <label class="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Categoria Geográfica</label>
+                    <select id="prop-category" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded text-xs px-2 py-1.5 text-gray-200 outline-none">
+                        <option value="building">Edifício / Construção</option>
+                        <option value="house">Casa / Residencial</option>
+                        <option value="store">Loja / Divisão Comercial</option>
+                        <option value="road">Estrada / Via de Fluxo</option>
+                        <option value="corridor">Corredor de Trânsito</option>
+                        <option value="wall">Parede / Muro Estrutural</option>
+                        <option value="fence">Cerca / Barreira Física</option>
+                        <option value="obstacle">Obstáculo Permanente</option>
+                        <option value="restricted">Zona Restrita / Privada</option>
+                        <option value="navigable">Área Livre Navegável</option>
+                        <option value="interactive">Zona Interativa</option>
+                        <option value="custom">Tipo Personalizado</option>
+                    </select>
+                </div>
+
+                <!-- Comportamento do Sistema de Colisão -->
+                <div>
+                    <label class="text-[10px] uppercase font-bold tracking-wider text-amber-500 block mb-1">Comportamento de Colisão</label>
+                    <select id="prop-collision" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded text-xs px-2 py-1.5 text-gray-200 outline-none font-semibold">
+                        <option value="smart">Colisão Inteligente (Usa Portas)</option>
+                        <option value="block">Bloqueio Total (Impenetrável)</option>
+                        <option value="partial">Passagem Parcial (Penaliza Custo)</option>
+                        <option value="conditional">Acesso Condicionado</option>
+                        <option value="none">Sem Colisão (Atravessável)</option>
+                    </select>
+                </div>
+
+                <!-- Rotação Avançada Vetorial -->
+                <div id="prop-rotation-container" class="bg-[#1e1e1e] p-3 rounded-lg border border-[#3e3e3e]">
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-[10px] uppercase font-bold tracking-wider text-gray-400">Rotação do Elemento</label>
+                        <span id="val-rotation" class="text-xs text-[#0c8ce9] font-bold">0°</span>
+                    </div>
+                    <input type="range" id="prop-rotation" min="0" max="360" step="1" class="w-full accent-[#0c8ce9]">
+                </div>
+
+                <!-- Painel Arquitetónico Extra (Se edifício/casa/loja) -->
+                <div id="architectural-extra-panel" class="hidden bg-[#1e1e1e] p-3 rounded-lg border border-[#3e3e3e] space-y-3">
+                    <span class="text-[10px] uppercase font-bold tracking-wider text-amber-500 block">Arquitetura de Construção</span>
+                    <div>
+                        <label class="text-[10px] uppercase font-bold tracking-wider text-gray-400 block mb-1">Estrutura Interna</label>
+                        <select id="prop-structure" class="w-full bg-[#2c2c2c] border border-[#3e3e3e] rounded text-xs px-2 py-1 outline-none text-gray-200">
+                            <option value="hollow">Oco (Navegável / Arquitetura Interior)</option>
+                            <option value="solid">Sólido (Impenetrável)</option>
+                        </select>
+                    </div>
+                    <div id="hollow-editor-trigger" class="hidden">
+                        <button id="btn-edit-interior" class="w-full bg-[#f76707] hover:bg-[#d9480f] text-white text-xs font-bold py-2 rounded transition flex items-center justify-center gap-1.5 shadow">
+                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                            Projetar Arquitetura Interna
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Sub-Elementos do Edifício Ativo -->
+                <div id="subelements-list-panel" class="hidden border-t border-[#3e3e3e] pt-3 space-y-2">
+                    <span class="text-[10px] uppercase font-bold tracking-wider text-gray-400 block">Sub-Elementos da Estrutura</span>
+                    <div id="subelements-container" class="space-y-1.5 max-h-48 overflow-y-auto custom-scrollbar">
+                        <!-- Gerado dinamicamente -->
+                    </div>
+                </div>
+
+                <!-- Propriedades Geográficas do Piso -->
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-[10px] uppercase font-bold tracking-wider text-gray-500 block mb-1">Piso Ativo</label>
+                        <input type="number" id="prop-floor" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded text-xs px-2.5 py-1.5 outline-none text-gray-200">
+                    </div>
+                    <div>
+                        <label class="text-[10px] uppercase font-bold tracking-wider text-gray-500 block mb-1">Tipo de Acesso</label>
+                        <select id="prop-access" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded text-xs px-1.5 py-1.5 outline-none text-gray-200">
+                            <option value="both">In/Out (Ambos)</option>
+                            <option value="wc">WC</option>
+                            <option value="box">Balcão</option>
+                            <option value="elevator">Elevador</option>
+                            <option value="stairs">Escadas</option>
+                            <option value="emergency">Saída de Emergência</option>
+                            <option value="store">Loja</option>
+                            <option value="maintenance">Área Técnica</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Parâmetros Ponderados -->
+                <div class="bg-[#1e1e1e] p-3 rounded-lg border border-[#3e3e3e] space-y-3">
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-[10px] uppercase font-bold tracking-wider text-gray-400">Peso de Travessia (Dificuldade)</label>
+                            <span id="val-weight" class="text-xs text-[#0c8ce9] font-bold">1x</span>
+                        </div>
+                        <input type="range" id="prop-travel-weight" min="1" max="50" step="1" class="w-full accent-[#0c8ce9]">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-[10px] uppercase font-bold tracking-wider text-gray-400">Capacidade Máxima</label>
+                            <span id="val-capacity" class="text-xs text-[#0c8ce9] font-bold">Infinito</span>
+                        </div>
+                        <input type="number" id="prop-capacity-input" class="w-full bg-[#2c2c2c] border border-[#3e3e3e] rounded text-xs px-2 py-1 outline-none text-gray-200" placeholder="Sem limite">
+                    </div>
+                </div>
+
+                <!-- Cores e Estilo Visual -->
+                <div class="grid grid-cols-2 gap-3" id="prop-colors-container">
+                    <div>
+                        <label class="text-[10px] uppercase font-bold tracking-wider text-gray-500 block mb-1">Preenchimento</label>
+                        <div class="flex items-center gap-1.5">
+                            <input type="color" id="prop-fill-color" class="w-7 h-7 rounded border border-[#3e3e3e] cursor-pointer bg-transparent">
+                            <input type="text" id="prop-fill-hex" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded text-[11px] px-1.5 py-1.5 uppercase outline-none text-center">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-[10px] uppercase font-bold tracking-wider text-gray-500 block mb-1">Contorno</label>
+                        <div class="flex items-center gap-1.5">
+                            <input type="color" id="prop-stroke-color" class="w-7 h-7 rounded border border-[#3e3e3e] cursor-pointer bg-transparent">
+                            <input type="text" id="prop-stroke-hex" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded text-[11px] px-1.5 py-1.5 uppercase outline-none text-center">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Contorno e Opacidade -->
+                <div class="space-y-2" id="prop-stroke-container">
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-[10px] uppercase font-bold tracking-wider text-gray-500">Espessura Contorno</label>
+                            <span id="val-stroke-width" class="text-xs text-[#0c8ce9] font-bold">2px</span>
+                        </div>
+                        <input type="range" id="prop-stroke-width" min="1" max="15" step="1" class="w-full accent-[#0c8ce9]">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-[10px] uppercase font-bold tracking-wider text-gray-500">Opacidade</label>
+                            <span id="val-opacity" class="text-xs text-[#0c8ce9] font-bold">100%</span>
+                        </div>
+                        <input type="range" id="prop-opacity" min="0" max="1" step="0.1" class="w-full accent-[#0c8ce9]">
+                    </div>
+                </div>
+
+                <!-- Especificidades Círculo / Texto -->
+                <div id="specific-props" class="border-t border-[#3e3e3e] pt-3 space-y-3">
+                    <div id="prop-field-radius" class="hidden">
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-[10px] uppercase font-bold tracking-wider text-gray-500">Raio (Metros)</label>
+                        </div>
+                        <input type="number" id="prop-radius" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded px-2.5 py-1.5 text-xs text-gray-200 outline-none">
+                    </div>
+
+                    <div id="prop-field-text" class="hidden">
+                        <label class="text-[10px] uppercase font-bold tracking-wider text-gray-500 block mb-1">Conteúdo do Texto</label>
+                        <textarea id="prop-text-content" rows="3" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded px-2.5 py-1.5 text-xs text-gray-200 outline-none resize-none"></textarea>
+                    </div>
+                </div>
+
+                <!-- Ações Rápidas -->
+                <div class="border-t border-[#3e3e3e] pt-3 space-y-2">
+                    <span class="text-[10px] uppercase font-bold tracking-wider text-gray-500 block">Ações Rápidas (Estilo Figma)</span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-duplicate" class="bg-[#2c2c2c] hover:bg-[#3e3e3e] text-xs font-bold py-1.5 rounded transition border border-[#3e3e3e]">Duplicar (⌘D)</button>
+                        <button id="btn-toggle-lock" class="bg-[#2c2c2c] hover:bg-[#3e3e3e] text-xs font-bold py-1.5 rounded transition border border-[#3e3e3e]">Bloquear (🔒)</button>
+                    </div>
+                </div>
+
+                <!-- Excluir Elemento -->
+                <div class="border-t border-[#3e3e3e] pt-3">
+                    <button id="prop-delete" class="w-full bg-[#e03131] hover:bg-[#c92a2a] text-white text-xs font-bold py-2 rounded transition flex items-center justify-center gap-1.5">
+                        <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+                        Eliminar Camada
+                    </button>
+                </div>
+
+            </div>
+        </aside>
+
+    </div>
+
+    <!-- JANELA DO MAPA AUTÓNOMO PUBLICADO (Instância Standalone Ativa) -->
+    <div id="instance-portal-modal" class="hidden fixed inset-0 bg-[#121212]/95 z-[2000] flex flex-col md:flex-row font-sans">
+        <!-- Barra de Configurações e Controlo da Instância Autónoma (Esquerda) -->
+        <aside class="w-full md:w-80 bg-[#1e1e1e] border-b md:border-b-0 md:border-r border-[#2d2d2d] flex flex-col z-[2010] p-4 gap-4 shrink-0 overflow-y-auto custom-scrollbar">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-[#22c55e] animate-pulse"></span>
+                    <h2 class="text-sm font-black tracking-widest text-white">PRODUÇÃO ONLINE</h2>
+                </div>
+                <button id="btn-close-portal" class="text-xs bg-[#2d2d2d] hover:bg-[#3d3d3d] text-gray-300 px-3 py-1.5 rounded-lg font-bold">Sair</button>
+            </div>
+
+            <!-- Dados da Instância -->
+            <div class="space-y-1">
+                <h1 id="portal-instance-title" class="text-lg font-black text-[#0c8ce9]">Supermercado Central</h1>
+                <p id="portal-instance-meta" class="text-[10px] text-gray-400 font-mono">ID: inst_default_8923</p>
+                <div class="flex gap-2 mt-1">
+                    <span id="portal-theme-badge" class="text-[9px] bg-[#2d2d2d] text-white px-2 py-0.5 rounded font-bold uppercase">Escuro</span>
+                    <span class="text-[9px] bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded font-bold uppercase">GPS Ativo</span>
+                </div>
+            </div>
+
+            <!-- Botão de Geolocalização e Ajuste em Tempo Real -->
+            <div class="border-t border-[#2d2d2d] pt-3 space-y-2">
+                <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Monitorização GPS Real</span>
+                <button id="btn-portal-toggle-gps" class="w-full bg-[#2c2c2c] hover:bg-[#3e3e3e] text-sky-400 border border-[#3e3e3e] py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10"/></svg>
+                    <span>Ligar GPS em Tempo Real</span>
+                </button>
+                <p class="text-[9px] text-gray-500">Ao ativar, o mapa reajustará automaticamente a rota de navegação à medida que se deslocar fisicamente pelo espaço.</p>
+            </div>
+
+            <!-- Seletor de Tipo de Rota (Múltiplos Caminhos) -->
+            <div class="border-t border-[#2d2d2d] pt-3 space-y-2">
+                <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Tipo de Guiamento</span>
+                <select id="portal-route-type" class="w-full bg-[#2c2c2c] border border-[#3e3e3e] rounded-lg text-xs p-2 text-white outline-none cursor-pointer">
+                    <option value="standard">⚡ Rota Expresso (Mais Rápida)</option>
+                    <option value="accessibility">♿ Rota Acessível (Prioriza Elevadores)</option>
+                    <option value="scenic">🚶 Rota Principal (Corredores Largos)</option>
+                </select>
+            </div>
+
+            <!-- Pesquisa Contextual e Navegação Autónoma -->
+            <div class="border-t border-[#2d2d2d] pt-4 space-y-3">
+                <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Pesquisa de Espaços e Lojas</span>
+                <div class="relative">
+                    <input type="text" id="portal-search-input" placeholder="Pesquisar divisões, portas, salas..." class="w-full bg-[#2c2c2c] border border-[#3e3e3e] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#0c8ce9]">
+                </div>
+                <div id="portal-search-results" class="max-h-32 overflow-y-auto custom-scrollbar space-y-1">
+                    <!-- Dinâmico -->
+                </div>
+            </div>
+
+            <!-- Controlo de Pisos Autónomo -->
+            <div class="border-t border-[#2d2d2d] pt-4 space-y-2">
+                <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Navegação Indoor (Pisos)</span>
+                <div class="flex items-center gap-2" id="portal-floor-selector">
+                    <!-- Gerados Dinamicamente -->
+                </div>
+            </div>
+
+            <!-- API / URL Partilhável de Production -->
+            <div class="border-t border-[#2d2d2d] pt-4 mt-auto space-y-3">
+                <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Integração iFrame & CAD/BIM API</span>
+                <div class="space-y-2">
+                    <button id="portal-copy-iframe" class="w-full text-left bg-[#2c2c2c] hover:bg-[#3d3d3d] text-[10px] p-2 rounded border border-[#3d3d3d] truncate text-gray-300 font-mono flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                        📋 Copiar Código iFrame
+                    </button>
+                    <button id="portal-copy-api" class="w-full text-left bg-[#2c2c2c] hover:bg-[#3d3d3d] text-[10px] p-2 rounded border border-[#3d3d3d] truncate text-gray-300 font-mono flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                        📋 Obter Endpoint da API (.JSON)
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Viewport do Mapa Autónomo Ativo (Direita) -->
+        <main class="flex-1 relative">
+            <div id="portal-map" class="w-full h-full"></div>
+            
+            <!-- Barra Flutuante de Indicação de Rota Passo a Passo -->
+            <div id="portal-navigation-hud" class="hidden absolute top-4 left-4 z-[2010] bg-[#1e1e1e] border border-[#22c55e]/30 px-4 py-3 rounded-xl max-w-sm shadow-2xl flex flex-col gap-1.5">
+                <span class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">Guiamento Inteligente Ativo</span>
+                <p id="portal-hud-direction" class="text-xs text-gray-200">Siga o trajeto livre contornando os obstáculos.</p>
+                <div class="flex justify-between items-center mt-1 text-[10px] text-gray-400">
+                    <span id="portal-hud-floor">Piso Ativo: 0</span>
+                    <button id="portal-hud-cancel" class="text-red-400 hover:underline font-bold">Cancelar Rota</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Figma de Configuração de Publicação de Nova Instância -->
+    <div id="publish-modal" class="hidden fixed inset-0 bg-black/70 z-[3000] flex items-center justify-center">
+        <div class="bg-[#2c2c2c] border border-[#3e3e3e] rounded-xl w-[450px] p-5 shadow-2xl flex flex-col gap-4">
+            <h3 class="text-sm font-black text-white flex items-center gap-2">CONFIGURAR PUBLICAÇÃO DO MAPA</h3>
+            
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-bold text-amber-400 mb-1">Delimitador de Perímetro Ativo:</label>
+                    <select id="publish-bounds-select" class="w-full bg-[#1e1e1e] border border-[#d9480f] rounded p-2 text-gray-100 outline-none font-bold">
+                        <!-- Populada dinamicamente -->
+                    </select>
+                    <p class="text-[10px] text-gray-400 mt-1">Apenas elementos criados dentro deste perímetro específico de desenho (no respetivo piso) serão exportados e visíveis no mapa autónomo final.</p>
+                </div>
+                <div>
+                    <label class="block font-bold text-gray-400 mb-1">Nome do Mapa / Região:</label>
+                    <input type="text" id="publish-title" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded p-2 text-gray-200 outline-none" value="Supermercado Central Luanda">
+                </div>
+                <div>
+                    <label class="block font-bold text-gray-400 mb-1">Descrição do Empreendimento:</label>
+                    <textarea id="publish-desc" rows="2" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded p-2 text-gray-200 outline-none resize-none">Mapa de navegação interna e corredores de compras.</textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-gray-400 mb-1">Tema Visual Exclusivo:</label>
+                        <select id="publish-theme" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded p-2 text-gray-200 outline-none">
+                            <option value="dark">Escuro (Figma Classic)</option>
+                            <option value="streets">Vetor de Ruas Claro</option>
+                            <option value="satellite">Satélite / Realista</option>
+                            <option value="terrain">Terreno</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-gray-400 mb-1">Controlo de Acesso:</label>
+                        <select id="publish-access-rule" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded p-2 text-gray-200 outline-none">
+                            <option value="public">Público (Todos os utilizadores)</option>
+                            <option value="private">Privado (Apenas equipa/API)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="p-3 bg-[#1e1e1e] rounded border border-[#3e3e3e] space-y-1.5">
+                    <span class="text-[10px] font-bold text-gray-400 block uppercase tracking-wider">Recursos de Ativação Automatizados</span>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="publish-allow-routing" checked class="rounded bg-[#2c2c2c] border-[#3e3e3e]">
+                        <span>Traçar rota inteligente evitando os obstáculos desenhados</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="publish-allow-accessibility" checked class="rounded bg-[#2c2c2c] border-[#3e3e3e]">
+                        <span>Acessibilidade (Priorizar elevadores e rampas nas rotas)</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 mt-2">
+                <button id="btn-publish-cancel" class="px-4 py-2 bg-[#1e1e1e] hover:bg-[#252525] border border-[#3e3e3e] rounded text-xs font-semibold text-gray-400">Cancelar</button>
+                <button id="btn-publish-confirm" class="px-4 py-2 bg-[#22c55e] hover:bg-[#1ca850] text-black font-black rounded text-xs">Publicar e Abrir Instância</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Caixa de Diálogo Figma Premium para Criação de Elementos -->
+    <div id="figma-dialog" class="hidden fixed inset-0 bg-black/60 z-[3000] flex items-center justify-center">
+        <div class="bg-[#2c2c2c] border border-[#3e3e3e] rounded-xl w-96 p-5 shadow-2xl flex flex-col gap-4">
+            <h3 id="dialog-title" class="text-sm font-bold text-gray-100 flex items-center gap-2">Configurar Elemento</h3>
+            <div id="dialog-body" class="space-y-3"></div>
+            <div class="flex items-center justify-end gap-2.5 mt-2">
+                <button id="btn-dialog-cancel" class="px-4 py-2 bg-[#1e1e1e] hover:bg-[#252525] border border-[#3e3e3e] rounded text-xs font-semibold text-gray-400">Cancelar</button>
+                <button id="btn-dialog-confirm" class="px-4 py-2 bg-[#0c8ce9] hover:bg-[#0b7bca] text-white rounded text-xs font-semibold">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Feedback Toasts -->
+    <div id="toast-container" class="absolute top-16 left-1/2 -translate-x-1/2 z-[2000] flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // --- DICIONÁRIO DE ÍCONES VETORIAIS REAIS (SVG) ---
+        const svgIcons = {
+            select: `<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M7 2l12 11.2-4.4.8 3.4 5.6-2.2 1.3-3.4-5.6-3.4 3.1z"/></svg>`,
+            pan: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>`,
+            pencil: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>`,
+            rect: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>`,
+            circle: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>`,
+            polygon: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4h5l9 6-3 9H5L4 4z"/></svg>`,
+            text: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 8h6m-3-3v14m-5 0h10"/></svg>`,
+            bounds: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v16h16V4H4zm2 2h12v12H6V6z"/></svg>`,
+            poi: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`,
+            route: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>`,
+            
+            // BIM & Arquitetura de Interiores
+            building: `<svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18M6 12h12M6 16h12M6 8h12M10 18h4"/></svg>`,
+            house: `<svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
+            store: `<svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>`,
+            road: `<svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 22V2M20 22V2M12 4v2M12 10v2M12 16v2"/></svg>`,
+            corridor: `<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/></svg>`,
+            wall: `<svg class="w-4 h-4 text-stone-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 9v6M15 3v6M15 15v6"/></svg>`,
+            fence: `<svg class="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4h16M4 20h16M6 4v16M10 4v16M14 4v16M18 4v16"/></svg>`,
+            obstacle: `<svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+            restricted: `<svg class="w-4 h-4 text-rose-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+            navigable: `<svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
+            interactive: `<svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275Z"/></svg>`,
+            custom: `<svg class="w-4 h-4 text-teal-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+            
+            stairs: `<svg class="w-4 h-4 text-yellow-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 21h18M3 21v-4h4v-4h4V9h4V5h5v-3"/></svg>`,
+            elevator: `<svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><polyline points="9 10 12 7 15 10"/><polyline points="9 14 12 17 15 14"/></svg>`,
+            exit: `<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>`,
+            door: `<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8M19 18l-4 3V3l4 3v12z"/></svg>`,
+            window: `<svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/></svg>`,
+            wc: `<svg class="w-4 h-4 text-pink-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>`,
+            transit: `<svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="16" rx="2"/><path d="M4 11h16M12 3v8"/></svg>`,
+            restaurant: `<svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>`,
+            park: `<svg class="w-4 h-4 text-green-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m12 19 7-7H5l7 7Zm0 0v3"/></svg>`,
+            monument: `<svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+            
+            // Estados de bloqueios
+            lockClosed: `<svg class="w-3.5 h-3.5 text-red-400 inline" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+            lockOpen: `<svg class="w-3.5 h-3.5 text-emerald-400 inline" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`
+        };
+
+        function getIconHtml(name, classes = 'w-4 h-4') {
+            const rawSvg = svgIcons[name] || '';
+            return rawSvg.replace('class="w-4 h-4"', `class="${classes}"`);
+        }
+
+        // Referências globais de mapas e camadas
+        let map;
+        let minimap;
+        let basemaps;
+        let minimapLayers;
+
+        const basemapUrls = {
+            streets: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+            dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+            satellite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            terrain: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'
+        };
+
+        // --- SISTEMA DE ESTADO ---
+        const state = {
+            currentTool: 'select', 
+            shapes: [],
+            instances: [], // Registo de instâncias publicadas
+            selectedId: null,
+            drawing: false,
+            drawPoints: [],
+            tempLayer: null,
+            currentFloor: 0,
+            routeStart: null, // Armazena { latlng, floor }
+            gpsMarker: null,
+            lockMapForEditing: false, // Bloqueio físico de tela ativo para manipulação de formas
+            systemLayers: {
+                poi: null,
+                route: null,
+                bounds: null,
+                subelements: null, // Camada para renderizar arquitetura interna do editor
+                editHandles: null  // Camada dedicada para âncoras de remodelagem vetorial
+            },
+            // Controlo de edição arquitetónica de interiores (BIM/Indoor)
+            indoorEditingParent: null, // Shape de edifício que está a ser modificado internamente
+            indoorTool: null // 'wall', 'door', 'window', 'division', etc.
+        };
+
+        // --- ESTADO DO PORTAL / STANDALONE ---
+        let portalMap = null;
+        let activePortalInstance = null;
+        let portalSimulatedLocation = null;
+        let portalActiveDestination = null;
+        let portalWatchId = null; // Acompanhamento GPS real activo
+        const portalSystemLayers = {
+            poi: null,
+            route: null,
+            bounds: null,
+            subelements: null
+        };
+
+        const tools = ['select', 'pan', 'pencil', 'rect', 'circle', 'polygon', 'text', 'bounds', 'poi', 'route'];
+        let toastContainer;
+
+        // Notificações
+        function showToast(message, type = 'success') {
+            if (!toastContainer) return;
+            const toast = document.createElement('div');
+            toast.className = `px-4 py-2.5 rounded-lg text-xs font-semibold shadow-2xl transition duration-300 transform translate-y-2 bg-[#2c2c2c] border-l-4 ${type === 'success' ? 'border-[#0c8ce9] text-white' : 'border-[#e03131] text-white'} flex items-center gap-2`;
+            toast.innerHTML = `
+                <svg class="w-4 h-4 text-inherit shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>${message}</span>
+            `;
+            toastContainer.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        const figmaDialog = {
+            el: null,
+            title: null,
+            body: null,
+            confirmBtn: null,
+            cancelBtn: null,
+            onConfirm: null,
+            
+            init() {
+                this.el = document.getElementById('figma-dialog');
+                this.title = document.getElementById('dialog-title');
+                this.body = document.getElementById('dialog-body');
+                this.confirmBtn = document.getElementById('btn-dialog-confirm');
+                this.cancelBtn = document.getElementById('btn-dialog-cancel');
+            },
+            show(title, contentHTML, confirmCallback) {
+                if (!this.el) this.init();
+                this.title.innerText = title;
+                this.body.innerHTML = contentHTML;
+                this.el.classList.remove('hidden');
+                this.onConfirm = confirmCallback;
+                
+                this.confirmBtn.onclick = () => {
+                    this.onConfirm();
+                    this.hide();
+                };
+                this.cancelBtn.onclick = () => this.hide();
+            },
+            hide() {
+                this.el.classList.add('hidden');
+            }
+        };
+
+        // Inicialização Principal
+        document.addEventListener('DOMContentLoaded', () => {
+            toastContainer = document.getElementById('toast-container');
+            figmaDialog.init();
+
+            // --- INICIALIZAÇÃO DOS MAPAS ---
+            map = L.map('map', {
+                zoomControl: false,
+                doubleClickZoom: false
+            }).setView([-8.96, 13.24], 14); // Enquadramento central
+
+            basemaps = {
+                streets: L.tileLayer(basemapUrls.streets, { attribution: '© OpenStreetMap' }),
+                dark: L.tileLayer(basemapUrls.dark, { attribution: '© CartoDB' }),
+                satellite: L.tileLayer(basemapUrls.satellite, { attribution: '© Esri' }),
+                terrain: L.tileLayer(basemapUrls.terrain, { attribution: '© OpenTopoMap' })
+            };
+
+            basemaps.dark.addTo(map);
+            L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+            // Criar e adicionar camadas ao mapa principal
+            state.systemLayers.poi = L.layerGroup().addTo(map);
+            state.systemLayers.route = L.layerGroup().addTo(map);
+            state.systemLayers.bounds = L.layerGroup().addTo(map);
+            state.systemLayers.subelements = L.layerGroup().addTo(map);
+            state.systemLayers.editHandles = L.layerGroup().addTo(map); // Nova camada de transformação
+
+            // Mini-Mapa Auxiliar
+            minimap = L.map('minimap', {
+                zoomControl: false,
+                doubleClickZoom: false,
+                dragging: false,
+                scrollWheelZoom: false,
+                touchZoom: false,
+                boxZoom: false
+            }).setView([-8.96, 13.24], 11);
+
+            minimapLayers = {
+                streets: L.tileLayer(basemapUrls.streets),
+                dark: L.tileLayer(basemapUrls.dark).addTo(minimap),
+                satellite: L.tileLayer(basemapUrls.satellite),
+                terrain: L.tileLayer(basemapUrls.terrain)
+            };
+
+            map.on('move', () => {
+                minimap.setView(map.getCenter(), Math.max(0, map.getZoom() - 3));
+            });
+
+            // Tabs do Painel Esquerdo
+            const tabLayersBtn = document.getElementById('tab-layers-btn');
+            const tabInstancesBtn = document.getElementById('tab-instances-btn');
+            const tabLayersContent = document.getElementById('tab-layers-content');
+            const tabInstancesContent = document.getElementById('tab-instances-content');
+
+            tabLayersBtn.onclick = () => {
+                tabLayersBtn.className = "flex-1 py-3 text-[#0c8ce9] border-b-2 border-[#0c8ce9]";
+                tabInstancesBtn.className = "flex-1 py-3 text-gray-400 hover:text-white border-b-2 border-transparent";
+                tabLayersContent.classList.remove('hidden');
+                tabInstancesContent.classList.add('hidden');
+            };
+
+            tabInstancesBtn.onclick = () => {
+                tabInstancesBtn.className = "flex-1 py-3 text-[#0c8ce9] border-b-2 border-[#0c8ce9]";
+                tabLayersBtn.className = "flex-1 py-3 text-gray-400 hover:text-white border-b-2 border-transparent";
+                tabInstancesContent.classList.remove('hidden');
+                tabLayersContent.classList.add('hidden');
+            };
+
+            // Setup dos Listeners do Menu de Ferramentas
+            tools.forEach(tool => {
+                const el = document.getElementById(`tool-${tool}`);
+                if (el) el.addEventListener('click', () => {
+                    if (state.indoorEditingParent) {
+                        showToast("Conclua o projeto de arquitetura interna antes de mudar de ferramenta geral.", "error");
+                        return;
+                    }
+                    setActiveTool(tool);
+                });
+            });
+
+            // Controlo de pisos
+            document.getElementById('floor-up').onclick = () => setFloor(state.currentFloor + 1);
+            document.getElementById('floor-down').onclick = () => setFloor(state.currentFloor - 1);
+
+            // Estilos do mapa
+            document.getElementById('map-style').addEventListener('change', (e) => {
+                Object.values(basemaps).forEach(layer => map.removeLayer(layer));
+                basemaps[e.target.value].addTo(map);
+            });
+
+            document.getElementById('minimap-style').addEventListener('change', (e) => {
+                Object.values(minimapLayers).forEach(layer => minimap.removeLayer(layer));
+                minimapLayers[e.target.value].addTo(minimap);
+            });
+
+            document.getElementById('btn-minimap-toggle').addEventListener('click', (e) => {
+                const body = document.getElementById('minimap-body');
+                if (body.classList.contains('hidden')) {
+                    body.classList.remove('hidden');
+                    e.target.innerText = '➖';
+                } else {
+                    body.classList.add('hidden');
+                    e.target.innerText = '➕';
+                }
+            });
+
+            // Gestão das Camadas Visuais do Editor
+            document.getElementById('toggle-poi-layer').addEventListener('change', (e) => {
+                if (e.target.checked) map.addLayer(state.systemLayers.poi);
+                else map.removeLayer(state.systemLayers.poi);
+            });
+            document.getElementById('toggle-route-layer').addEventListener('change', (e) => {
+                if (e.target.checked) map.addLayer(state.systemLayers.route);
+                else map.removeLayer(state.systemLayers.route);
+            });
+            document.getElementById('toggle-bounds-layer').addEventListener('change', (e) => {
+                if (e.target.checked) map.addLayer(state.systemLayers.bounds);
+                else map.removeLayer(state.systemLayers.bounds);
+            });
+
+            // GPS do Utilizador
+            document.getElementById('btn-gps').addEventListener('click', () => {
+                if (!navigator.geolocation) {
+                    showToast("A geolocalização não é suportada neste navegador.", "error");
+                    return;
+                }
+                showToast("A obter coordenadas via satélite...", "success");
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        const latlng = L.latLng(pos.coords.latitude, pos.coords.longitude);
+                        map.setView(latlng, 16);
+                        if (state.gpsMarker) map.removeLayer(state.gpsMarker);
+                        state.gpsMarker = L.circleMarker(latlng, {
+                            radius: 8,
+                            fillColor: '#0c8ce9',
+                            color: '#fff',
+                            weight: 2,
+                            fillOpacity: 0.9
+                        }).addTo(map);
+                    },
+                    () => showToast("Não foi possível aceder à geolocalização.", "error")
+                );
+            });
+
+            // Toggle de Bloqueio de Tela para Edição Livre de Formas
+            document.getElementById('btn-lock-map-edit').onclick = () => {
+                state.lockMapForEditing = !state.lockMapForEditing;
+                const btn = document.getElementById('btn-lock-map-edit');
+                
+                if (state.lockMapForEditing) {
+                    // Estado Ativado (Visual de Alerta Figma)
+                    btn.className = "bg-amber-500 hover:bg-amber-600 text-black text-xs font-black px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-lg shadow-amber-500/20";
+                    btn.innerHTML = `
+                        <svg class="w-3.5 h-3.5 text-black" fill="currentColor" viewBox="0 0 24 24">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                            <path stroke="currentColor" stroke-width="2" fill="none" d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                        </svg>
+                        <span>Mapa Travado</span>
+                    `;
+                    
+                    // Desabilitar movimentação e zoom do Leaflet
+                    map.dragging.disable();
+                    map.touchZoom.disable();
+                    map.doubleClickZoom.disable();
+                    map.scrollWheelZoom.disable();
+                    map.boxZoom.disable();
+                    
+                    showToast("🔒 Tela travada! Arraste as âncoras azuis para editar, redimensionar ou reposicionar as formas.", "success");
+                    
+                    // Se houver elemento selecionado no momento, renderiza as âncoras dele imediatamente
+                    if (state.selectedId) {
+                        const shape = state.shapes.find(s => s.id === state.selectedId);
+                        if (shape) renderEditHandles(shape);
+                    }
+                } else {
+                    // Estado Desativado
+                    btn.className = "bg-[#2c2c2c] hover:bg-[#3e3e3e] border border-amber-500/50 text-amber-400 text-xs font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5";
+                    btn.innerHTML = `
+                        <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                        </svg>
+                        <span>Travar e Editar</span>
+                    `;
+                    
+                    // Reabilitar interações do Leaflet
+                    map.dragging.enable();
+                    map.touchZoom.enable();
+                    map.doubleClickZoom.enable();
+                    map.scrollWheelZoom.enable();
+                    map.boxZoom.enable();
+                    
+                    state.systemLayers.editHandles.clearLayers();
+                    showToast("🔓 Tela destravada. Movimentação e zoom reativados.");
+                }
+            };
+
+            // Vinculação de inputs do painel lateral de propriedades
+            document.getElementById('prop-name').oninput = updateSelectedProperties;
+            document.getElementById('prop-floor').oninput = updateSelectedProperties;
+            document.getElementById('prop-access').onchange = updateSelectedProperties;
+            document.getElementById('prop-category').onchange = () => {
+                const cat = document.getElementById('prop-category').value;
+                const extraPanel = document.getElementById('architectural-extra-panel');
+                if (['building', 'house', 'store'].includes(cat)) {
+                    extraPanel.classList.remove('hidden');
+                } else {
+                    extraPanel.classList.add('hidden');
+                }
+                updateSelectedProperties();
+            };
+            document.getElementById('prop-collision').onchange = updateSelectedProperties;
+            document.getElementById('prop-structure').onchange = () => {
+                const struct = document.getElementById('prop-structure').value;
+                const trigger = document.getElementById('hollow-editor-trigger');
+                if (struct === 'hollow') {
+                    trigger.classList.remove('hidden');
+                } else {
+                    trigger.classList.add('hidden');
+                }
+                updateSelectedProperties();
+            };
+
+            // Listener de Rotação em Tempo Real
+            document.getElementById('prop-rotation').oninput = (e) => {
+                const angle = parseInt(e.target.value) || 0;
+                document.getElementById('val-rotation').innerText = `${angle}°`;
+                if (state.selectedId) {
+                    const shape = state.shapes.find(s => s.id === state.selectedId);
+                    if (shape) {
+                        applyRotation(shape, angle);
+                    }
+                }
+            };
+
+            document.getElementById('prop-travel-weight').oninput = updateSelectedProperties;
+            document.getElementById('prop-capacity-input').oninput = updateSelectedProperties;
+            document.getElementById('prop-fill-color').oninput = (e) => {
+                document.getElementById('prop-fill-hex').value = e.target.value;
+                updateSelectedProperties();
+            };
+            document.getElementById('prop-fill-hex').oninput = updateSelectedProperties;
+            document.getElementById('prop-stroke-color').oninput = (e) => {
+                document.getElementById('prop-stroke-hex').value = e.target.value;
+                updateSelectedProperties();
+            };
+            document.getElementById('prop-stroke-hex').oninput = updateSelectedProperties;
+            document.getElementById('prop-stroke-width').oninput = updateSelectedProperties;
+            document.getElementById('prop-opacity').oninput = updateSelectedProperties;
+            document.getElementById('prop-radius').oninput = updateSelectedProperties;
+            document.getElementById('prop-text-content').oninput = updateSelectedProperties;
+
+            // Trigger de abertura do Construtor de Arquitetura Interna
+            document.getElementById('btn-edit-interior').onclick = () => {
+                if (!state.selectedId) return;
+                const parentShape = state.shapes.find(s => s.id === state.selectedId);
+                if (parentShape) {
+                    startIndoorArchitectMode(parentShape);
+                }
+            };
+
+            // Eventos dos botões da palete de Arquitetura Interna
+            const indoorSubTools = ['wall', 'door', 'window', 'division', 'stairs', 'elevator', 'exit'];
+            indoorSubTools.forEach(sub => {
+                const btn = document.getElementById(`btn-sub-${sub}`);
+                if (btn) {
+                    btn.onclick = () => setIndoorSubTool(sub);
+                }
+            });
+
+            document.getElementById('btn-stop-indoor-edit').onclick = () => {
+                stopIndoorArchitectMode();
+            };
+
+            // Duplicação e Bloqueio
+            document.getElementById('btn-duplicate').onclick = () => {
+                if (!state.selectedId) return;
+                const original = state.shapes.find(s => s.id === state.selectedId);
+                if (!original) return;
+
+                let clonedLayer;
+                const offset = 0.0008;
+
+                if (original.type === 'circle') {
+                    const center = original.layer.getLatLng();
+                    clonedLayer = L.circle([center.lat + offset, center.lng + offset], {
+                        radius: original.layer.getRadius(),
+                        color: original.properties.strokeColor,
+                        fillColor: original.properties.fillColor,
+                        draggable: true
+                    });
+                } else if (original.type === 'rect' || original.type === 'bounds' || original.type === 'polygon' || original.type === 'pencil') {
+                    // Instanciamos como polígono para suportar coordenadas rotacionadas do original
+                    const currentLatLngs = original.layer.getLatLngs();
+                    const flatLatLngs = Array.isArray(currentLatLngs[0]) ? currentLatLngs[0] : currentLatLngs;
+                    
+                    const shiftedLatLngs = flatLatLngs.map(ll => L.latLng(ll.lat + offset, ll.lng + offset));
+                    
+                    clonedLayer = L.polygon(shiftedLatLngs, {
+                        color: original.properties.strokeColor,
+                        fillColor: original.properties.fillColor,
+                        draggable: true
+                    });
+                } else {
+                    showToast("Forma complexa não duplicável diretamente.", "error");
+                    return;
+                }
+
+                saveShape(original.type, clonedLayer, `${original.name} (Cópia)`);
+                
+                // Aplicar a mesma rotação do original à cópia
+                const cloneShapeObj = state.shapes[state.shapes.length - 1];
+                if (cloneShapeObj && original.properties.rotation) {
+                    cloneShapeObj.properties.rotation = original.properties.rotation;
+                    const raw = clonedLayer.getLatLngs();
+                    cloneShapeObj.properties.baseLatLngs = Array.isArray(raw[0]) ? raw[0] : raw;
+                    applyRotation(cloneShapeObj, original.properties.rotation);
+                }
+                
+                showToast("Forma duplicada com sucesso.");
+            };
+
+            document.getElementById('btn-toggle-lock').onclick = () => {
+                if (!state.selectedId) return;
+                const shape = state.shapes.find(s => s.id === state.selectedId);
+                if (shape) {
+                    shape.locked = !shape.locked;
+                    showToast(shape.locked ? "Camada bloqueada." : "Camada desbloqueada.");
+                    updateLayerList();
+                    deselectAll();
+                }
+            };
+
+            document.getElementById('prop-delete').onclick = () => {
+                if (!state.selectedId) return;
+                const shape = state.shapes.find(s => s.id === state.selectedId);
+                if (shape) {
+                    map.removeLayer(shape.layer);
+                    state.systemLayers.editHandles.clearLayers();
+                    state.shapes = state.shapes.filter(s => s.id !== state.selectedId);
+                    deselectAll();
+                    updateLayerList();
+                    renderAllSubelements();
+                    showToast("Camada eliminada.");
+                }
+            };
+
+            document.getElementById('btn-clear').onclick = () => {
+                state.shapes.forEach(s => map.removeLayer(s.layer));
+                state.systemLayers.editHandles.clearLayers();
+                state.shapes = [];
+                deselectAll();
+                updateLayerList();
+                renderAllSubelements();
+                showToast("Todos os elementos foram removidos do editor.");
+            };
+
+            // Setup de Publicação com perímetro delimitado
+            const publishModal = document.getElementById('publish-modal');
+            const boundsSelect = document.getElementById('publish-bounds-select');
+
+            document.getElementById('btn-deploy-instance').onclick = () => {
+                const availablePerimeters = state.shapes.filter(s => s.type === 'bounds');
+                if (availablePerimeters.length === 0) {
+                    showToast("Crie primeiro um Delimitador de Perímetro antes de publicar o mapa!", "error");
+                    setActiveTool('bounds');
+                    return;
+                }
+
+                boundsSelect.innerHTML = '';
+                availablePerimeters.forEach(p => {
+                    const option = document.createElement('option');
+                    option.value = p.id;
+                    option.textContent = `${p.name} (Piso ${p.floor})`;
+                    boundsSelect.appendChild(option);
+                });
+
+                publishModal.classList.remove('hidden');
+            };
+
+            document.getElementById('btn-publish-cancel').onclick = () => {
+                publishModal.classList.add('hidden');
+            };
+
+            document.getElementById('btn-publish-confirm').onclick = () => {
+                const title = document.getElementById('publish-title').value;
+                const desc = document.getElementById('publish-desc').value;
+                const theme = document.getElementById('publish-theme').value;
+                const accessRule = document.getElementById('publish-access-rule').value;
+                const allowRouting = document.getElementById('publish-allow-routing').checked;
+                const allowAccessibility = document.getElementById('publish-allow-accessibility').checked;
+
+                const selectedPerimeterId = boundsSelect.value;
+                const selectedPerimeterShape = state.shapes.find(s => s.id === selectedPerimeterId);
+
+                if (!selectedPerimeterShape) {
+                    showToast("Selecione um perímetro delimitador válido.", "error");
+                    return;
+                }
+
+                const perimeterBounds = selectedPerimeterShape.layer.getBounds();
+                const targetFloor = selectedPerimeterShape.floor;
+
+                // Filtrar elementos contidos geograficamente
+                const filteredAndClonedShapes = [];
+                state.shapes.forEach(shape => {
+                    if (shape.id === selectedPerimeterId) {
+                        filteredAndClonedShapes.push(cloneShapeObject(shape));
+                        return;
+                    }
+                    if (shape.floor !== targetFloor) return;
+                    if (checkIfShapeIsInsideBounds(shape, perimeterBounds)) {
+                        filteredAndClonedShapes.push(cloneShapeObject(shape));
+                    }
+                });
+
+                const newInstance = {
+                    id: 'inst_' + Math.random().toString(36).substr(2, 9),
+                    title: title,
+                    desc: desc,
+                    theme: theme,
+                    accessRule: accessRule,
+                    allowRouting: allowRouting,
+                    allowAccessibility: allowAccessibility,
+                    shapes: filteredAndClonedShapes,
+                    bounds: perimeterBounds,
+                    perimeterName: selectedPerimeterShape.name,
+                    targetFloor: targetFloor,
+                    createdAt: new Date().toLocaleTimeString()
+                };
+
+                state.instances.push(newInstance);
+                updateInstancesUI();
+                publishModal.classList.add('hidden');
+                showToast(`Mapa "${title}" publicado com sucesso!`);
+                openInstanceStandalonePortal(newInstance.id);
+            };
+
+            // --- MOTOR DE DESENHO VETORIAL EDITOR ---
+            map.on('mousedown', (e) => {
+                if (state.indoorEditingParent) {
+                    handleIndoorDrawClick(e.latlng);
+                    return;
+                }
+
+                if (state.currentTool === 'select' || state.currentTool === 'pan') return;
+
+                state.drawing = true;
+                state.drawPoints = [e.latlng];
+
+                const strokeColor = '#0c8ce9';
+                const fillColor = 'rgba(12, 140, 233, 0.2)';
+
+                if (state.currentTool === 'pencil') {
+                    state.tempLayer = L.polyline(state.drawPoints, { color: strokeColor, weight: 3 }).addTo(map);
+                } else if (state.currentTool === 'rect') {
+                    const bounds = L.latLngBounds(e.latlng, e.latlng);
+                    state.tempLayer = L.polygon([
+                        bounds.getSouthWest(),
+                        L.latLng(bounds.getNorthEast().lat, bounds.getSouthWest().lng),
+                        bounds.getNorthEast(),
+                        L.latLng(bounds.getSouthWest().lat, bounds.getNorthEast().lng)
+                    ], { color: strokeColor, fillColor: fillColor, fillOpacity: 0.2, weight: 2 }).addTo(map);
+                } else if (state.currentTool === 'circle') {
+                    state.tempLayer = L.circle(e.latlng, { radius: 0, color: strokeColor, fillColor: fillColor, fillOpacity: 0.2, weight: 2 }).addTo(map);
+                } else if (state.currentTool === 'polygon') {
+                    if (!state.tempLayer) {
+                        state.tempLayer = L.polygon([e.latlng], { color: strokeColor, fillColor: fillColor, fillOpacity: 0.2, weight: 2 }).addTo(map);
+                    } else {
+                        state.drawPoints = state.tempLayer.getLatLngs()[0];
+                        state.drawPoints.push(e.latlng);
+                        state.tempLayer.setLatLngs([state.drawPoints]);
+                    }
+                } else if (state.currentTool === 'bounds') {
+                    const bounds = L.latLngBounds(e.latlng, e.latlng);
+                    state.tempLayer = L.polygon([
+                        bounds.getSouthWest(),
+                        L.latLng(bounds.getNorthEast().lat, bounds.getSouthWest().lng),
+                        bounds.getNorthEast(),
+                        L.latLng(bounds.getSouthWest().lat, bounds.getNorthEast().lng)
+                    ], { color: '#f76707', fillColor: 'transparent', weight: 3, dashArray: '6,6' }).addTo(map);
+                } else if (state.currentTool === 'poi') {
+                    state.drawing = false;
+                    const modalHTML = `
+                        <div class="space-y-2 text-xs">
+                            <label class="block font-bold text-gray-400">Nome do POI:</label>
+                            <input type="text" id="dialog-poi-name" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded p-2 text-gray-200 outline-none" value="Nova Sala/Loja">
+                            <label class="block font-bold text-gray-400 mt-2">Categoria:</label>
+                            <select id="dialog-poi-type" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded p-2 text-gray-200 outline-none">
+                                <option value="store">Loja / Espaço Comercial</option>
+                                <option value="wc">Instalações Sanitárias (WC)</option>
+                                <option value="elevator">Elevador Central</option>
+                                <option value="transit">Ponto de Acesso</option>
+                                <option value="restaurant">Área de Refeição</option>
+                                <option value="park">Zona Verde</option>
+                                <option value="monument">Balcão de Informação</option>
+                            </select>
+                        </div>
+                    `;
+                    figmaDialog.show("Criar Ponto de Interesse", modalHTML, () => {
+                        const name = document.getElementById('dialog-poi-name').value;
+                        const type = document.getElementById('dialog-poi-type').value;
+                        createPOI(e.latlng, name, type);
+                    });
+                    setActiveTool('select');
+                } else if (state.currentTool === 'text') {
+                    state.drawing = false;
+                    const modalHTML = `
+                        <div class="space-y-2 text-xs">
+                            <label class="block font-bold text-gray-400">Texto do Rótulo:</label>
+                            <input type="text" id="dialog-text-val" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded p-2 text-gray-200 outline-none" value="Etiqueta">
+                        </div>
+                    `;
+                    figmaDialog.show("Criar Rótulo de Texto", modalHTML, () => {
+                        const txt = document.getElementById('dialog-text-val').value;
+                        if (txt) {
+                            const marker = createTextMarker(e.latlng, txt);
+                            saveShape('text', marker, `Rótulo: ${txt}`);
+                        }
+                    });
+                    setActiveTool('select');
+                } else if (state.currentTool === 'route') {
+                    state.drawing = false;
+                    if (!state.routeStart) {
+                        state.routeStart = { latlng: e.latlng, floor: state.currentFloor };
+                        showToast(`Ponto inicial marcado no Piso ${state.currentFloor}. Clique no destino para calcular a rota.`, "success");
+                    } else {
+                        calculateMultiFloorIntelligentRoute(state.routeStart, { latlng: e.latlng, floor: state.currentFloor });
+                        state.routeStart = null;
+                        setActiveTool('select');
+                    }
+                }
+            });
+
+            map.on('mousemove', (e) => {
+                if (!state.drawing || !state.tempLayer) return;
+
+                const startLatLng = state.drawPoints[0];
+
+                if (state.currentTool === 'pencil') {
+                    state.drawPoints.push(e.latlng);
+                    state.tempLayer.setLatLngs(state.drawPoints);
+                } else if (state.currentTool === 'rect' || state.currentTool === 'bounds') {
+                    const bounds = L.latLngBounds(startLatLng, e.latlng);
+                    state.tempLayer.setLatLngs([
+                        bounds.getSouthWest(),
+                        L.latLng(bounds.getNorthEast().lat, bounds.getSouthWest().lng),
+                        bounds.getNorthEast(),
+                        L.latLng(bounds.getSouthWest().lat, bounds.getNorthEast().lng)
+                    ]);
+                } else if (state.currentTool === 'circle') {
+                    const radius = startLatLng.distanceTo(e.latlng);
+                    state.tempLayer.setRadius(radius);
+                } else if (state.currentTool === 'polygon') {
+                    const currentPoints = [...state.drawPoints, e.latlng];
+                    state.tempLayer.setLatLngs([currentPoints]);
+                }
+            });
+
+            map.on('mouseup', () => {
+                if (!state.drawing || state.currentTool === 'polygon') return;
+                state.drawing = false;
+                if (state.tempLayer) {
+                    let name = '';
+                    switch(state.currentTool) {
+                        case 'pencil': name = 'Linha Livre'; break;
+                        case 'rect': name = 'Retângulo'; break;
+                        case 'circle': name = 'Círculo'; break;
+                        case 'bounds': name = 'Área Delimitadora'; break;
+                    }
+                    saveShape(state.currentTool, state.tempLayer, name);
+                    state.tempLayer = null;
+                    setActiveTool('select');
+                }
+            });
+
+            map.on('click', () => {
+                if (state.currentTool === 'select' && !state.indoorEditingParent) {
+                    deselectAll();
+                }
+            });
+
+            setActiveTool('select');
+        });
+
+        // --- MOTOR DE PROJEÇÃO E ROTAÇÃO VETORIAL ---
+
+        function getCentroid(latlngs) {
+            let lat = 0, lng = 0;
+            let count = 0;
+            const flat = latlngs.flat(Infinity);
+            flat.forEach(ll => {
+                if (ll && typeof ll.lat === 'number') {
+                    lat += ll.lat;
+                    lng += ll.lng;
+                    count++;
+                }
+            });
+            if (count === 0) return L.latLng(0, 0);
+            return L.latLng(lat / count, lng / count);
+        }
+
+        function rotatePoints(latlngs, angleDegrees, center) {
+            const angleRad = (angleDegrees * Math.PI) / 180;
+            const cos = Math.cos(angleRad);
+            const sin = Math.sin(angleRad);
+            
+            const rotateItem = (item) => {
+                if (Array.isArray(item)) {
+                    return item.map(rotateItem);
+                }
+                const pt = map.options.crs.project(item);
+                const ctr = map.options.crs.project(center);
+                
+                const dx = pt.x - ctr.x;
+                const dy = pt.y - ctr.y;
+                
+                const rx = ctr.x + dx * cos - dy * sin;
+                const ry = ctr.y + dx * sin + dy * cos;
+                
+                return map.options.crs.unproject(L.point(rx, ry));
+            };
+            
+            return latlngs.map(rotateItem);
+        }
+
+        function applyRotation(shape, angle) {
+            shape.properties.rotation = angle;
+            
+            if (!shape.properties.baseLatLngs) {
+                const raw = shape.layer.getLatLngs();
+                shape.properties.baseLatLngs = Array.isArray(raw[0]) ? raw[0] : raw;
+            }
+
+            if (shape.properties.baseLatLngs && (shape.type === 'rect' || shape.type === 'polygon' || shape.type === 'bounds' || shape.type === 'pencil')) {
+                const center = getCentroid(shape.properties.baseLatLngs);
+                const rotated = rotatePoints(shape.properties.baseLatLngs, angle, center);
+                shape.layer.setLatLngs(rotated);
+            }
+        }
+
+        // --- SISTEMA BIM: PROJEÇÃO MAGNÉTICA EM PAREDES (SNAP-TO-BORDER) ---
+
+        function projectPointToSegment(p, p1, p2) {
+            const x = p.lng, y = p.lat;
+            const x1 = p1.lng, y1 = p1.lat;
+            const x2 = p2.lng, y2 = p2.lat;
+
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+
+            if (dx === 0 && dy === 0) {
+                return L.latLng(y1, x1);
+            }
+
+            let t = ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy);
+            t = Math.max(0, Math.min(1, t)); // Limitar ao segmento
+
+            return L.latLng(y1 + t * dy, x1 + t * dx);
+        }
+
+        function projectPointToPolygonBoundary(latlng, polyLayer) {
+            if (!polyLayer || !polyLayer.getLatLngs) return { latlng: latlng, dx: 0.0001, dy: 0 };
+            const latlngs = polyLayer.getLatLngs();
+            const coords = Array.isArray(latlngs[0]) ? (Array.isArray(latlngs[0][0]) ? latlngs[0][0] : latlngs[0]) : latlngs;
+            
+            let minDistance = Infinity;
+            let snappedLatLng = latlng;
+            let bestSegment = { p1: coords[0], p2: coords[1] || coords[0] };
+
+            for (let i = 0; i < coords.length; i++) {
+                const nextIdx = (i + 1) % coords.length;
+                const p1 = coords[i];
+                const p2 = coords[nextIdx];
+
+                const proj = projectPointToSegment(latlng, p1, p2);
+                const dist = latlng.distanceTo(proj);
+
+                if (dist < minDistance) {
+                    minDistance = dist;
+                    snappedLatLng = proj;
+                    bestSegment = { p1: p1, p2: p2 };
+                }
+            }
+
+            // Calcular vetor de direção unitário
+            const dx = bestSegment.p2.lng - bestSegment.p1.lng;
+            const dy = bestSegment.p2.lat - bestSegment.p1.lat;
+            const len = Math.sqrt(dx * dx + dy * dy);
+            
+            return {
+                latlng: snappedLatLng,
+                dx: len > 0 ? dx / len : 0.0001,
+                dy: len > 0 ? dy / len : 0
+            };
+        }
+
+        // --- SISTEMA DE ARQUITETURA INTERNA (BIM INDOOR EDITOR) ---
+
+        function startIndoorArchitectMode(parentShape) {
+            state.indoorEditingParent = parentShape;
+            deselectAll();
+
+            document.getElementById('indoor-parent-name').innerText = parentShape.name;
+            document.getElementById('indoor-builder-toolbar').classList.remove('hidden');
+
+            state.shapes.forEach(s => {
+                if (s.id !== parentShape.id) {
+                    if (s.layer.setStyle) {
+                        s.layer.setStyle({ opacity: 0.15, fillOpacity: 0.05 });
+                    }
+                }
+            });
+
+            setIndoorSubTool('wall');
+            renderAllSubelements();
+            showToast("Modo de Arquitetura Interna Ativo. Desenhe divisões, portas ou paredes dentro do edifício.", "success");
+        }
+
+        function setIndoorSubTool(toolType) {
+            state.indoorTool = toolType;
+            const indoorSubTools = ['wall', 'door', 'window', 'division', 'stairs', 'elevator', 'exit'];
+            indoorSubTools.forEach(sub => {
+                const btn = document.getElementById(`btn-sub-${sub}`);
+                if (btn) {
+                    if (sub === toolType) {
+                        btn.className = "px-2 py-1.5 bg-[#f76707] text-white rounded text-xs font-bold flex items-center gap-1";
+                    } else {
+                        btn.className = "px-2 py-1.5 bg-[#2c2c2c] hover:bg-[#3e3e3e] rounded text-xs text-gray-200 font-semibold flex items-center gap-1";
+                    }
+                }
+            });
+            showToast(`Ferramenta ativa: ${toolType.toUpperCase()}`);
+        }
+
+        // --- SISTEMA DE DESENHO DE ARQUITETURA DE INTERIORES (BIM) ---
+        function handleIndoorDrawClick(latlng) {
+            const parent = state.indoorEditingParent;
+            if (!parent) return;
+
+            const isDoor = ['door', 'exit'].includes(state.indoorTool);
+
+            if (!isDoor && !isPointInPolygon(latlng, parent.layer)) {
+                showToast("Desenhe elementos internos estritamente no interior da estrutura!", "error");
+                return;
+            }
+
+            if (isDoor) {
+                // Snap-to-border das paredes externas do Edifício
+                const snap = projectPointToPolygonBoundary(latlng, parent.layer);
+                const id = 'sub_' + Date.now();
+                const newSub = {
+                    id: id,
+                    type: state.indoorTool,
+                    name: getSubDefaultName(state.indoorTool),
+                    latlng: snap.latlng,
+                    dx: snap.dx, // Vetor unitário para rotação da linha
+                    dy: snap.dy,
+                    status: 'open',
+                    capacity: 'Infinito'
+                };
+                if (!parent.properties.subElements) parent.properties.subElements = [];
+                parent.properties.subElements.push(newSub);
+                renderAllSubelements();
+                updateSubelementsListUI();
+                showToast("Porta alinhada e atraída dinamicamente para a parede perimetral!", "success");
+            } else if (['stairs', 'elevator'].includes(state.indoorTool)) {
+                const id = 'sub_' + Date.now();
+                const newSub = {
+                    id: id,
+                    type: state.indoorTool,
+                    name: getSubDefaultName(state.indoorTool),
+                    latlng: latlng,
+                    status: 'open',
+                    capacity: 'Infinito'
+                };
+                if (!parent.properties.subElements) parent.properties.subElements = [];
+                parent.properties.subElements.push(newSub);
+                renderAllSubelements();
+                updateSubelementsListUI();
+            } else if (state.indoorTool === 'division') {
+                const modalHTML = `
+                    <div class="space-y-2 text-xs">
+                        <label class="block font-bold text-gray-400">Nome da Divisão / Sala:</label>
+                        <input type="text" id="dialog-div-name" class="w-full bg-[#1e1e1e] border border-[#3e3e3e] rounded p-2 text-gray-200 outline-none" value="Sala de Reuniões">
+                    </div>
+                `;
+                figmaDialog.show("Adicionar Divisão Interna", modalHTML, () => {
+                    const name = document.getElementById('dialog-div-name').value;
+                    const offset = 0.00015;
+                    const coords = [
+                        [latlng.lat + offset, latlng.lng - offset],
+                        [latlng.lat + offset, latlng.lng + offset],
+                        [latlng.lat - offset, latlng.lng + offset],
+                        [latlng.lat - offset, latlng.lng - offset]
+                    ];
+                    const id = 'sub_' + Date.now();
+                    const newSub = {
+                        id: id,
+                        type: 'division',
+                        name: name,
+                        coords: coords,
+                        latlng: latlng,
+                        status: 'open'
+                    };
+                    if (!parent.properties.subElements) parent.properties.subElements = [];
+                    parent.properties.subElements.push(newSub);
+                    renderAllSubelements();
+                    updateSubelementsListUI();
+                });
+            } else if (state.indoorTool === 'wall' || state.indoorTool === 'window') {
+                if (!state.drawPoints || state.drawPoints.length === 0) {
+                    state.drawPoints = [latlng];
+                    showToast("Clique no ponto final para concluir.", "success");
+                } else {
+                    const startPt = state.drawPoints[0];
+                    const endPt = latlng;
+                    const id = 'sub_' + Date.now();
+                    const newSub = {
+                        id: id,
+                        type: state.indoorTool,
+                        name: getSubDefaultName(state.indoorTool),
+                        coords: [ [startPt.lat, startPt.lng], [endPt.lat, endPt.lng] ],
+                        status: 'open'
+                    };
+                    if (!parent.properties.subElements) parent.properties.subElements = [];
+                    parent.properties.subElements.push(newSub);
+                    state.drawPoints = [];
+                    renderAllSubelements();
+                    updateSubelementsListUI();
+                }
+            }
+        }
+
+        function getSubDefaultName(type) {
+            switch(type) {
+                case 'wall': return 'Parede Interna';
+                case 'door': return 'Porta';
+                case 'window': return 'Janela';
+                case 'division': return 'Divisão';
+                case 'stairs': return 'Escadas';
+                case 'elevator': return 'Elevador';
+                case 'exit': return 'Saída de Emergência';
+                default: return 'Elemento';
+            }
+        }
+
+        function stopIndoorArchitectMode() {
+            if (!state.indoorEditingParent) return;
+
+            state.shapes.forEach(s => {
+                if (s.layer.setStyle) {
+                    s.layer.setStyle({
+                        fillColor: s.properties.fillColor,
+                        color: s.properties.strokeColor,
+                        weight: s.properties.strokeWidth,
+                        fillOpacity: s.properties.opacity * 0.4,
+                        opacity: s.properties.opacity
+                    });
+                }
+            });
+
+            state.indoorEditingParent = null;
+            state.indoorTool = null;
+            state.drawPoints = [];
+            document.getElementById('indoor-builder-toolbar').classList.add('hidden');
+            renderAllSubelements();
+            deselectAll();
+            showToast("BIM Atualizado.");
+        }
+
+        function renderAllSubelements() {
+            state.systemLayers.subelements.clearLayers();
+
+            state.shapes.forEach(shape => {
+                if (shape.floor !== state.currentFloor) return;
+                if (!shape.properties.subElements) return;
+                if (state.indoorEditingParent && state.indoorEditingParent.id !== shape.id) return;
+
+                shape.properties.subElements.forEach(sub => {
+                    let layer;
+
+                    if (sub.type === 'door' || sub.type === 'exit') {
+                        const isClosed = sub.status === 'closed' || sub.status === 'locked';
+                        const col = sub.type === 'exit' ? '#40c057' : (isClosed ? '#e03131' : '#22c55e');
+                        
+                        const dx = sub.dx || 0.0001;
+                        const dy = sub.dy || 0;
+                        const halfLength = 0.00015;
+                        
+                        const doorCoords = [
+                            [sub.latlng.lat - dy * halfLength, sub.latlng.lng - dx * halfLength],
+                            [sub.latlng.lat + dy * halfLength, sub.latlng.lng + dx * halfLength]
+                        ];
+                        
+                        layer = L.polyline(doorCoords, {
+                            color: col,
+                            weight: 6,
+                            dashArray: '8, 6', // [- - - -] look
+                            interactive: true
+                        });
+
+                        const tooltipHtml = `
+                            <div class="flex items-center gap-1.5 bg-[#1e1e1e] p-1 rounded border border-[#3e3e3e]">
+                                ${getIconHtml(isClosed ? 'lockClosed' : 'door', 'w-3.5 h-3.5')}
+                                <span class="text-[9px] font-bold text-white">${sub.name} (${sub.status.toUpperCase()})</span>
+                            </div>
+                        `;
+                        layer.bindTooltip(tooltipHtml, { className: 'bg-transparent border-0 shadow-none' });
+                        
+                        layer.on('click', (e) => {
+                            L.DomEvent.stopPropagation(e);
+                            toggleDoorStatus(shape, sub);
+                        });
+
+                    } else if (sub.type === 'window') {
+                        layer = L.polyline(sub.coords, { color: '#22b8cf', weight: 4 });
+                    } else if (sub.type === 'wall') {
+                        layer = L.polyline(sub.coords, { color: '#868e96', weight: 5 });
+                    } else if (sub.type === 'stairs' || sub.type === 'elevator') {
+                        const col = sub.type === 'stairs' ? '#fab005' : '#228be6';
+                        layer = L.circleMarker(sub.latlng, {
+                            radius: 10,
+                            fillColor: '#1e1e1e',
+                            color: col,
+                            weight: 2.5,
+                            fillOpacity: 1
+                        });
+
+                        const tooltipHtml = `
+                            <div class="flex items-center gap-1 bg-[#1e1e1e] p-1 rounded border border-[#3e3e3e]">
+                                ${getIconHtml(sub.type, 'w-3 h-3')}
+                                <span class="text-[9px] font-bold text-white">${sub.name}</span>
+                            </div>
+                        `;
+                        layer.bindTooltip(tooltipHtml, { className: 'bg-transparent border-0 shadow-none' });
+                    } else if (sub.type === 'division') {
+                        layer = L.polygon(sub.coords, {
+                            color: '#be4bdb',
+                            fillColor: '#be4bdb',
+                            fillOpacity: 0.12,
+                            weight: 1.5,
+                            dashArray: '3,3'
+                        });
+                        layer.bindTooltip(`<div class="text-[9px] font-bold text-[#d0bfff]">${sub.name}</div>`, { permanent: true, direction: 'center', className: 'bg-transparent border-0 shadow-none' });
+                    }
+
+                    if (layer) {
+                        layer.addTo(state.systemLayers.subelements);
+                    }
+                });
+            });
+        }
+
+        function toggleDoorStatus(parentShape, sub) {
+            if (sub.status === 'open') sub.status = 'closed';
+            else if (sub.status === 'closed') sub.status = 'locked';
+            else sub.status = 'open';
+
+            showToast(`Estado de "${sub.name}" alterado para: ${sub.status.toUpperCase()}`);
+            renderAllSubelements();
+            updateSubelementsListUI();
+        }
+
+        function updateSubelementsListUI() {
+            const container = document.getElementById('subelements-container');
+            const panel = document.getElementById('subelements-list-panel');
+            
+            if (!state.selectedId) {
+                panel.classList.add('hidden');
+                return;
+            }
+
+            const shape = state.shapes.find(s => s.id === state.selectedId);
+            if (!shape || !shape.properties.subElements || shape.properties.subElements.length === 0) {
+                panel.classList.add('hidden');
+                container.innerHTML = '';
+                return;
+            }
+
+            panel.classList.remove('hidden');
+            container.innerHTML = '';
+
+            shape.properties.subElements.forEach(sub => {
+                const row = document.createElement('div');
+                row.className = "flex items-center justify-between p-1.5 bg-[#1e1e1e] rounded text-[11px] gap-2 border border-[#3e3e3e]";
+                
+                let controlsHTML = '';
+                if (['door', 'exit'].includes(sub.type)) {
+                    const isLocked = sub.status === 'locked';
+                    const lockIcon = isLocked ? getIconHtml('lockClosed', 'w-3.5 h-3.5') : getIconHtml('lockOpen', 'w-3.5 h-3.5');
+                    controlsHTML = `
+                        <button class="btn-toggle-sub bg-[#2c2c2c] hover:bg-[#3e3e3e] px-2 py-0.5 rounded text-[9px] font-bold flex items-center gap-1">
+                            ${lockIcon}
+                            <span>${sub.status.toUpperCase()}</span>
+                        </button>
+                    `;
+                }
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-1.5 truncate">
+                        <span>${getIconHtml(sub.type, 'w-3.5 h-3.5')}</span>
+                        <input type="text" value="${sub.name}" class="bg-transparent text-white focus:bg-[#2c2c2c] outline-none text-[11px] font-semibold w-24 rounded px-0.5" id="input-subname-${sub.id}">
+                    </div>
+                    <div class="flex items-center gap-1">
+                        ${controlsHTML}
+                        <button class="btn-delete-sub text-red-400 hover:text-red-600 px-1 font-bold">
+                            ${getIconHtml('exit', 'w-3.5 h-3.5 text-red-400')}
+                        </button>
+                    </div>
+                `;
+
+                // Listener para renomear
+                row.querySelector(`#input-subname-${sub.id}`).onchange = (e) => {
+                    sub.name = e.target.value;
+                    renderAllSubelements();
+                    showToast("Nome atualizado.");
+                };
+
+                const toggleBtn = row.querySelector('.btn-toggle-sub');
+                if (toggleBtn) {
+                    toggleBtn.onclick = () => {
+                        toggleDoorStatus(shape, sub);
+                    };
+                }
+
+                row.querySelector('.btn-delete-sub').onclick = () => {
+                    shape.properties.subElements = shape.properties.subElements.filter(s => s.id !== sub.id);
+                    renderAllSubelements();
+                    updateSubelementsListUI();
+                    showToast("Elemento removido.");
+                };
+
+                container.appendChild(row);
+            });
+        }
+
+        // Helpers geométricos
+        function isPointInPolygon(latlng, polyLayer) {
+            try {
+                if (polyLayer.getBounds && !polyLayer.getBounds().contains(latlng)) {
+                    return false;
+                }
+                if (polyLayer.getLatLngs) {
+                    const latlngs = polyLayer.getLatLngs();
+                    const coords = Array.isArray(latlngs[0]) ? (Array.isArray(latlngs[0][0]) ? latlngs[0][0] : latlngs[0]) : latlngs;
+                    const x = latlng.lng, y = latlng.lat;
+                    let inside = false;
+                    for (let i = 0, j = coords.length - 1; i < coords.length; j = i++) {
+                        const xi = coords[i].lng, yi = coords[i].lat;
+                        const xj = coords[j].lng, yj = coords[j].lat;
+                        const intersect = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+                        if (intersect) inside = !inside;
+                    }
+                    return inside;
+                }
+            } catch (e) {
+                return false;
+            }
+            return false;
+        }
+
+        function isPointInsideShape(latlng, shape) {
+            try {
+                if (shape.type === 'circle') {
+                    const center = shape.layer.getLatLng();
+                    const radius = shape.layer.getRadius();
+                    return latlng.distanceTo(center) <= radius;
+                }
+                if (shape.type === 'rect' || shape.type === 'bounds' || shape.type === 'polygon') {
+                    return isPointInPolygon(latlng, shape.layer);
+                }
+            } catch (e) {
+                return false;
+            }
+            return false;
+        }
+
+        function checkIfShapeIsInsideBounds(shape, perimeterBounds) {
+            try {
+                if (shape.layer.getLatLng) {
+                    return perimeterBounds.contains(shape.layer.getLatLng());
+                }
+                if (shape.layer.getBounds) {
+                    return perimeterBounds.intersects(shape.layer.getBounds());
+                }
+            } catch (err) {}
+            return true;
+        }
+
+        function cloneShapeObject(shape) {
+            let clonedLayer;
+            if (shape.type === 'circle') {
+                clonedLayer = L.circle(shape.layer.getLatLng(), {
+                    radius: shape.layer.getRadius(),
+                    color: shape.properties.strokeColor,
+                    fillColor: shape.properties.fillColor,
+                    fillOpacity: shape.properties.opacity * 0.4,
+                    opacity: shape.properties.opacity,
+                    weight: shape.properties.strokeWidth
+                });
+            } else if (shape.type === 'rect' || shape.type === 'bounds' || shape.type === 'polygon' || shape.type === 'pencil') {
+                clonedLayer = L.polygon(shape.layer.getLatLngs(), {
+                    color: shape.properties.strokeColor,
+                    fillColor: shape.properties.fillColor,
+                    fillOpacity: shape.properties.opacity * 0.4,
+                    opacity: shape.properties.opacity,
+                    weight: shape.properties.strokeWidth,
+                    dashArray: shape.type === 'bounds' ? '6,6' : undefined
+                });
+            } else if (shape.type === 'text') {
+                clonedLayer = createTextMarker(shape.layer.getLatLng(), shape.properties.text);
+            } else if (shape.type === 'poi') {
+                clonedLayer = L.marker(shape.layer.getLatLng(), { icon: shape.layer.getIcon() });
+            }
+
+            return {
+                id: 'inst-shape-' + Date.now() + Math.random().toString(36).substr(2, 5),
+                type: shape.type,
+                name: shape.name,
+                floor: shape.floor,
+                layer: clonedLayer,
+                properties: JSON.parse(JSON.stringify(shape.properties))
+            };
+        }
+
+        function updateInstancesUI() {
+            const list = document.getElementById('instance-list');
+            document.getElementById('instance-badge-count').innerText = state.instances.length;
+
+            if (state.instances.length === 0) {
+                list.innerHTML = `<div class="text-xs text-gray-500 text-center py-6">Nenhum mapa autónomo publicado ainda.</div>`;
+                return;
+            }
+
+            list.innerHTML = '';
+            state.instances.forEach(inst => {
+                const el = document.createElement('div');
+                el.className = "bg-[#1e1e1e] p-3 rounded-xl border border-[#333] hover:border-[#0c8ce9] transition flex flex-col gap-2";
+                el.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-black text-white truncate max-w-[150px] block">${inst.title}</span>
+                        <span class="text-[8px] bg-amber-500/10 text-amber-400 px-1.5 py-0.5 rounded font-mono">PISO ${inst.targetFloor}</span>
+                    </div>
+                    <p class="text-[10px] text-gray-400">Delimitador: <b>${inst.perimeterName}</b></p>
+                    <div class="flex items-center gap-1.5 mt-1">
+                        <button class="btn-open-portal-run flex-1 bg-[#0c8ce9] hover:bg-[#0b7bca] text-white font-bold py-1 rounded text-[9px]">
+                            Executar Instância
+                        </button>
+                        <button class="btn-delete-instance bg-[#e03131]/10 hover:bg-[#e03131]/30 text-red-400 p-1 rounded text-[9px]" title="Eliminar">
+                            <svg class="w-3.5 h-3.5 inline text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+                        </button>
+                    </div>
+                `;
+
+                el.querySelector('.btn-open-portal-run').onclick = () => openInstanceStandalonePortal(inst.id);
+                el.querySelector('.btn-delete-instance').onclick = () => {
+                    state.instances = state.instances.filter(i => i.id !== inst.id);
+                    updateInstancesUI();
+                    showToast("Instância descontinuada.");
+                };
+
+                list.appendChild(el);
+            });
+        }
+
+        // --- MOTOR DO PORTAL STANDALONE DE PRODUÇÃO ---
+        const portalModal = document.getElementById('instance-portal-modal');
+
+        function openInstanceStandalonePortal(instanceId) {
+            const inst = state.instances.find(i => i.id === instanceId);
+            if (!inst) return;
+
+            activePortalInstance = inst;
+            portalModal.classList.remove('hidden');
+
+            document.getElementById('portal-instance-title').innerText = inst.title;
+            document.getElementById('portal-instance-meta').innerText = `ID INSTÂNCIA: ${inst.id.toUpperCase()}`;
+            document.getElementById('portal-theme-badge').innerText = `TEMA: ${inst.theme.toUpperCase()}`;
+
+            if (!portalMap) {
+                portalMap = L.map('portal-map', {
+                    zoomControl: false,
+                    doubleClickZoom: false
+                }).setView([-8.96, 13.24], 14);
+                L.control.zoom({ position: 'bottomright' }).addTo(portalMap);
+
+                portalSystemLayers.poi = L.layerGroup().addTo(portalMap);
+                portalSystemLayers.route = L.layerGroup().addTo(portalMap);
+                portalSystemLayers.bounds = L.layerGroup().addTo(portalMap);
+                portalSystemLayers.subelements = L.layerGroup().addTo(portalMap);
+            } else {
+                portalSystemLayers.poi.clearLayers();
+                portalSystemLayers.route.clearLayers();
+                portalSystemLayers.bounds.clearLayers();
+                portalSystemLayers.subelements.clearLayers();
+                
+                portalMap.eachLayer(layer => {
+                    if (layer !== portalMap._baseTile && !Object.values(portalSystemLayers).includes(layer) && layer.options && !layer.options.zoomControl) {
+                        portalMap.removeLayer(layer);
+                    }
+                });
+            }
+
+            let tileUrl = basemapUrls[inst.theme] || basemapUrls.dark;
+            if (portalMap._baseTile) portalMap.removeLayer(portalMap._baseTile);
+            portalMap._baseTile = L.tileLayer(tileUrl).addTo(portalMap);
+
+            inst.shapes.forEach(shape => {
+                if (shape.type === 'bounds') {
+                    shape.layer.setStyle({
+                        color: '#22c55e',
+                        weight: 4,
+                        dashArray: '8,8',
+                        fillOpacity: 0.05,
+                        fillColor: '#22c55e'
+                    });
+                    shape.layer.addTo(portalSystemLayers.bounds);
+                } else if (shape.type === 'poi') {
+                    shape.layer.addTo(portalSystemLayers.poi);
+                } else {
+                    shape.layer.addTo(portalMap);
+                }
+
+                if (shape.properties.subElements) {
+                    shape.properties.subElements.forEach(sub => {
+                        let subLayer;
+                        if (sub.type === 'door' || sub.type === 'exit') {
+                            const isClosed = sub.status === 'closed' || sub.status === 'locked';
+                            const col = sub.type === 'exit' ? '#40c057' : (isClosed ? '#e03131' : '#22c55e');
+                            
+                            const dx = sub.dx || 0.0001;
+                            const dy = sub.dy || 0;
+                            const halfLength = 0.00015;
+                            
+                            const doorCoords = [
+                                [sub.latlng.lat - dy * halfLength, sub.latlng.lng - dx * halfLength],
+                                [sub.latlng.lat + dy * halfLength, sub.latlng.lng + dx * halfLength]
+                            ];
+                            
+                            subLayer = L.polyline(doorCoords, {
+                                color: col,
+                                weight: 6,
+                                dashArray: '8, 6', // [- - - -] look
+                                interactive: true
+                            });
+                            
+                            const tooltipHtml = `
+                                <div class="flex items-center gap-1.5 bg-[#1e1e1e] p-1 rounded border border-[#3e3e3e]">
+                                    ${getIconHtml(isClosed ? 'lockClosed' : 'door', 'w-3 h-3')}
+                                    <span class="text-[9px] text-white font-bold">${sub.name}</span>
+                                </div>
+                            `;
+                            subLayer.bindTooltip(tooltipHtml, { className: 'bg-transparent border-0 shadow-none' });
+                            
+                            subLayer.on('click', (e) => {
+                                L.DomEvent.stopPropagation(e);
+                                sub.status = (sub.status === 'open') ? 'closed' : 'open';
+                                openInstanceStandalonePortal(instanceId);
+                                showToast(`Estado de passagem alterado.`);
+                            });
+                        } else if (sub.type === 'wall') {
+                            subLayer = L.polyline(sub.coords, { color: '#868e96', weight: 4 });
+                        } else if (sub.type === 'stairs' || sub.type === 'elevator') {
+                            const col = sub.type === 'stairs' ? '#fab005' : '#228be6';
+                            subLayer = L.circleMarker(sub.latlng, { radius: 10, fillColor: '#1e1e1e', color: col, weight: 2 });
+                            
+                            const tooltipHtml = `
+                                <div class="flex items-center gap-1 bg-[#1e1e1e] p-1 rounded border border-[#3e3e3e]">
+                                    ${getIconHtml(sub.type, 'w-3 h-3')}
+                                    <span class="text-[9px] text-white font-bold">${sub.name}</span>
+                                </div>
+                            `;
+                            subLayer.bindTooltip(tooltipHtml, { className: 'bg-transparent border-0 shadow-none' });
+                        } else if (sub.type === 'division') {
+                            subLayer = L.polygon(sub.coords, { color: '#be4bdb', fillOpacity: 0.08, weight: 1 });
+                            subLayer.bindTooltip(`<div class="text-[9px] text-[#d0bfff] font-bold">${sub.name}</div>`, { permanent: true, className: 'bg-transparent border-0 shadow-none' });
+                        }
+                        if (subLayer) {
+                            subLayer.addTo(portalSystemLayers.subelements);
+                        }
+                    });
+                }
+            });
+
+            if (inst.bounds) {
+                portalMap.fitBounds(inst.bounds);
+                portalMap.setMaxBounds(inst.bounds.pad(0.3));
+            }
+
+            setupPortalFloorSelector();
+            setupPortalSearch();
+            setupPortalInteractiveNavigation();
+        }
+
+        // --- ALGORITMO A* INTEGRADO COM ROTAÇÃO E REGRAS DE FRONTEIRA E INTERIOR ---
+
+        function lineIntersects(p1, p2, p3, p4) {
+            let det, gamma, lambda;
+            det = (p2.lng - p1.lng) * (p4.lat - p3.lat) - (p4.lng - p3.lng) * (p2.lat - p1.lat);
+            if (det === 0) {
+                return false;
+            } else {
+                lambda = ((p4.lat - p3.lat) * (p4.lng - p1.lng) + (p3.lng - p4.lng) * (p4.lat - p1.lat)) / det;
+                gamma = ((p1.lat - p2.lat) * (p4.lng - p1.lng) + (p2.lng - p1.lng) * (p4.lat - p1.lat)) / det;
+                return (0 < lambda && lambda < 1) && (0 < gamma && gamma < 1);
+            }
+        }
+
+        // Procurar por uma porta de fronteira aberta onde o trajeto tenta cruzar as paredes do polígono
+        function findOpenDoorOnCrossBoundary(p1, p2, building) {
+            const subelements = building.properties.subElements || [];
+            const doors = subelements.filter(s => s.type === 'door' || s.type === 'exit');
+            for (const door of doors) {
+                if (door.status === 'open') {
+                    const mid = door.latlng;
+                    if (mid.distanceTo(p1) < 20 || mid.distanceTo(p2) < 20) {
+                        return door;
+                    }
+                }
+            }
+            return null;
+        }
+
+        function generateIntelligentPath(start, end, shapesList, targetFloor, outerBounds, routeType = 'standard') {
+            const bounds = outerBounds || L.latLngBounds(start, end).pad(0.5);
+            
+            const minLat = bounds.getSouthWest().lat;
+            const maxLat = bounds.getNorthEast().lat;
+            const minLng = bounds.getSouthWest().lng;
+            const maxLng = bounds.getNorthEast().lng;
+
+            const GRID_SIZE = 24;
+            const latStep = (maxLat - minLat) / GRID_SIZE;
+            const lngStep = (maxLng - minLng) / GRID_SIZE;
+
+            const obstacles = [];
+            const hollowBuildings = [];
+
+            shapesList.forEach(s => {
+                if (s.floor !== targetFloor) return;
+                
+                const cat = s.properties.category || 'building';
+                const isBuildingCategory = ['building', 'house', 'store'].includes(cat);
+                const colMode = s.properties.collisionMode || 'smart';
+                const struct = isBuildingCategory ? (s.properties.structure || 'hollow') : 'solid';
+
+                if (colMode === 'block' && struct !== 'hollow') {
+                    obstacles.push(s);
+                } else if (struct === 'hollow' || colMode === 'smart') {
+                    hollowBuildings.push(s);
+                }
+            });
+
+            function checkTransitionCost(p1, p2) {
+                if (outerBounds && (!outerBounds.contains(p1) || !outerBounds.contains(p2))) {
+                    return Infinity;
+                }
+
+                // 1. Colisão contra barreiras totalmente impenetráveis
+                for (const obs of obstacles) {
+                    if (isPointInsideShape(p2, obs)) {
+                        return Infinity;
+                    }
+                }
+
+                // 2. Colisão Dinâmica contra paredes de formas ocas (Apenas transitam por portas abertas)
+                for (const b of hollowBuildings) {
+                    const fromInside = isPointInsideShape(p1, b);
+                    const toInside = isPointInsideShape(p2, b);
+
+                    if (fromInside !== toInside) {
+                        const openDoor = findOpenDoorOnCrossBoundary(p1, p2, b);
+                        if (!openDoor) {
+                            return Infinity; 
+                        }
+                    }
+
+                    if (fromInside && toInside) {
+                        const subs = b.properties.subElements || [];
+                        const walls = subs.filter(s => s.type === 'wall' || s.type === 'window');
+                        for (const wall of walls) {
+                            const w1 = L.latLng(wall.coords[0][0], wall.coords[0][1]);
+                            const w2 = L.latLng(wall.coords[1][0], wall.coords[1][1]);
+                            if (lineIntersects(p1, p2, w1, w2)) {
+                                return Infinity; 
+                            }
+                        }
+
+                        if (routeType === 'accessibility') {
+                            const stairs = subs.filter(s => s.type === 'stairs');
+                            for (const st of stairs) {
+                                if (p2.distanceTo(st.latlng) < 15) return 25.0; 
+                            }
+                        }
+                    }
+                }
+
+                return 1.0;
+            }
+
+            function latLngToGrid(latlng) {
+                let x = Math.round((latlng.lng - minLng) / lngStep);
+                let y = Math.round((latlng.lat - minLat) / latStep);
+                return {
+                    x: Math.max(0, Math.min(GRID_SIZE - 1, x)),
+                    y: Math.max(0, Math.min(GRID_SIZE - 1, y))
+                };
+            }
+
+            function gridToLatLng(node) {
+                return L.latLng(
+                    minLat + node.y * latStep,
+                    minLng + node.x * lngStep
+                );
+            }
+
+            const startNode = latLngToGrid(start);
+            const endNode = latLngToGrid(end);
+
+            const openList = [];
+            const closedSet = new Set();
+
+            function nodeKey(n) { return `${n.x},${n.y}`; }
+
+            const startNodeObj = {
+                x: startNode.x,
+                y: startNode.y,
+                g: 0,
+                h: Math.abs(startNode.x - endNode.x) + Math.abs(startNode.y - endNode.y),
+                parent: null
+            };
+            startNodeObj.f = startNodeObj.g + startNodeObj.h;
+            openList.push(startNodeObj);
+
+            let destNode = null;
+
+            while (openList.length > 0) {
+                openList.sort((a, b) => a.f - b.f);
+                const current = openList.shift();
+
+                if (current.x === endNode.x && current.y === endNode.y) {
+                    destNode = current;
+                    break;
+                }
+
+                closedSet.add(nodeKey(current));
+
+                const neighbors = [
+                    {x: current.x + 1, y: current.y}, {x: current.x - 1, y: current.y},
+                    {x: current.x, y: current.y + 1}, {x: current.x, y: current.y - 1},
+                    {x: current.x + 1, y: current.y + 1}, {x: current.x - 1, y: current.y - 1},
+                    {x: current.x + 1, y: current.y - 1}, {x: current.x - 1, y: current.y + 1}
+                ];
+
+                for (const neighbor of neighbors) {
+                    if (neighbor.x < 0 || neighbor.x >= GRID_SIZE || neighbor.y < 0 || neighbor.y >= GRID_SIZE) continue;
+                    
+                    const key = nodeKey(neighbor);
+                    if (closedSet.has(key)) continue;
+
+                    const p1 = gridToLatLng(current);
+                    const p2 = gridToLatLng(neighbor);
+                    
+                    const cost = checkTransitionCost(p1, p2);
+                    if (cost === Infinity) {
+                        closedSet.add(key);
+                        continue;
+                    }
+
+                    const isDiag = (neighbor.x !== current.x) && (neighbor.y !== current.y);
+                    const weight = (isDiag ? 1.414 : 1.0) * cost;
+                    const tentativeG = current.g + weight;
+
+                    const existing = openList.find(o => o.x === neighbor.x && o.y === neighbor.y);
+
+                    if (!existing) {
+                        const h = Math.abs(neighbor.x - endNode.x) + Math.abs(neighbor.y - endNode.y);
+                        openList.push({
+                            x: neighbor.x,
+                            y: neighbor.y,
+                            g: tentativeG,
+                            h: h,
+                            f: tentativeG + h,
+                            parent: current
+                        });
+                    } else if (tentativeG < existing.g) {
+                        existing.g = tentativeG;
+                        existing.f = tentativeG + existing.h;
+                        existing.parent = current;
+                    }
+                }
+            }
+
+            if (!destNode) {
+                return [start, end];
+            }
+
+            const path = [];
+            let curr = destNode;
+            while (curr !== null) {
+                path.unshift(gridToLatLng(curr));
+                curr = curr.parent;
+            }
+
+            path[0] = start;
+            path[path.length - 1] = end;
+
+            const smoothed = [start];
+            let currentIdx = 0;
+
+            while (currentIdx < path.length - 1) {
+                let nextTargetIdx = path.length - 1;
+                while (nextTargetIdx > currentIdx + 1) {
+                    if (isLineOfSightClear(path[currentIdx], path[nextTargetIdx])) {
+                        break;
+                    }
+                    nextTargetIdx--;
+                }
+                smoothed.push(path[nextTargetIdx]);
+                currentIdx = nextTargetIdx;
+            }
+
+            function isLineOfSightClear(pt1, pt2) {
+                const steps = 8;
+                for (let k = 1; k < steps; k++) {
+                    const r = k / steps;
+                    const testLat = pt1.lat + (pt2.lat - pt1.lat) * r;
+                    const testLng = pt1.lng + (pt2.lng - pt1.lng) * r;
+                    const testPt = L.latLng(testLat, testLng);
+                    if (checkTransitionCost(pt1, testPt) === Infinity) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            return smoothed;
+        }
+
+        function calculateMultiFloorIntelligentRoute(from, to) {
+            state.systemLayers.route.clearLayers();
+
+            if (from.floor === to.floor) {
+                const pts = generateIntelligentPath(from.latlng, to.latlng, state.shapes, from.floor, null);
+                drawEditorRouteSegment(pts, from.floor, "Rota Direta");
+                showToast(`Rota gerada no Piso ${from.floor}.`, "success");
+            } else {
+                let bestConnector = null;
+                let minDist = Infinity;
+
+                state.shapes.forEach(shape => {
+                    const subs = shape.properties.subElements || [];
+                    const connectors = subs.filter(s => s.type === 'stairs' || s.type === 'elevator');
+                    connectors.forEach(conn => {
+                        const dist = from.latlng.distanceTo(conn.latlng);
+                        if (dist < minDist) {
+                            minDist = dist;
+                            bestConnector = conn;
+                        }
+                    });
+                });
+
+                if (!bestConnector) {
+                    showToast("Não foram encontrados conectores (Escadas/Elevador) para ligar os pisos!", "error");
+                    return;
+                }
+
+                const path1 = generateIntelligentPath(from.latlng, bestConnector.latlng, state.shapes, from.floor, null);
+                drawEditorRouteSegment(path1, from.floor, `Piso ${from.floor} até transição: ${bestConnector.name}`);
+
+                const path2 = generateIntelligentPath(bestConnector.latlng, to.latlng, state.shapes, to.floor, null);
+                drawEditorRouteSegment(path2, to.floor, `Piso ${to.floor} do conector ao destino`);
+
+                showToast(`Navegação multi-piso estabelecida via ${bestConnector.name}!`, "success");
+            }
+        }
+
+        function drawEditorRouteSegment(points, floor, name) {
+            const line = L.polyline(points, {
+                color: floor === 0 ? '#22c55e' : '#fab005',
+                weight: 5,
+                opacity: 0.85,
+                dashArray: '8,8'
+            }).addTo(state.systemLayers.route);
+
+            const startMarker = L.circleMarker(points[0], { radius: 6, fillColor: '#0c8ce9', color: '#fff' }).addTo(state.systemLayers.route);
+            const endMarker = L.circleMarker(points[points.length - 1], { radius: 6, fillColor: '#22c55e', color: '#fff' }).addTo(state.systemLayers.route);
+
+            startMarker.bindTooltip(`${name} (Início)`, { className: 'bg-black text-white text-[10px]' });
+            endMarker.bindTooltip(`${name} (Fim)`, { className: 'bg-black text-white text-[10px]' });
+        }
+
+        // --- SISTEMA DE SELEÇÃO E PROPRIEDADES FIGMA ---
+
+        function setActiveTool(tool) {
+            state.currentTool = tool;
+            tools.forEach(t => {
+                const btn = document.getElementById(`tool-${t}`);
+                if (btn) {
+                    if (t === tool) {
+                        btn.classList.add('bg-[#0c8ce9]', 'text-white');
+                        btn.classList.remove('hover:bg-[#3e3e3e]', 'text-gray-300');
+                    } else {
+                        btn.classList.remove('bg-[#0c8ce9]', 'text-white');
+                        btn.classList.add('hover:bg-[#3e3e3e]', 'text-gray-300');
+                    }
+                }
+            });
+
+            const badgeText = {
+                select: 'Selecionar Elemento',
+                pan: 'Navegar Mapa',
+                pencil: 'Pincel Livre',
+                rect: 'Retângulo',
+                circle: 'Círculo',
+                polygon: 'Polígono',
+                text: 'Texto / Rótulo',
+                bounds: 'Delimitar Perímetro',
+                poi: 'Ponto de Interesse (POI)',
+                route: 'Traçar Rota Inteligente'
+            };
+            document.getElementById('current-tool-text').innerText = badgeText[tool] || 'Nenhum';
+
+            const mapEl = document.getElementById('map');
+            if (tool === 'pan') {
+                mapEl.style.cursor = 'grab';
+                map.dragging.enable();
+            } else if (tool === 'select') {
+                mapEl.style.cursor = 'default';
+                map.dragging.enable();
+            } else {
+                mapEl.style.cursor = 'crosshair';
+                map.dragging.disable();
+            }
+        }
+
+        function setFloor(floorNum) {
+            state.currentFloor = floorNum;
+            document.getElementById('current-floor-display').innerText = floorNum;
+            showToast(`Piso alterado para o andar: ${floorNum}`);
+            
+            state.shapes.forEach(shape => {
+                if (shape.floor === floorNum) {
+                    if (!map.hasLayer(shape.layer)) {
+                        if (shape.type === 'bounds') shape.layer.addTo(state.systemLayers.bounds);
+                        else if (shape.type === 'poi') shape.layer.addTo(state.systemLayers.poi);
+                        else shape.layer.addTo(map);
+                    }
+                } else {
+                    if (map.hasLayer(shape.layer)) {
+                        map.removeLayer(shape.layer);
+                        state.systemLayers.bounds.removeLayer(shape.layer);
+                        state.systemLayers.poi.removeLayer(shape.layer);
+                    }
+                }
+            });
+            renderAllSubelements();
+        }
+
+        function saveShape(type, layer, name) {
+            let baseLatLngs = [];
+            if (type === 'rect' || type === 'bounds') {
+                const raw = layer.getLatLngs();
+                baseLatLngs = Array.isArray(raw[0]) ? raw[0] : raw;
+            } else if (type === 'polygon' || type === 'pencil') {
+                const raw = layer.getLatLngs();
+                baseLatLngs = Array.isArray(raw[0]) ? raw[0] : raw;
+            } else if (type === 'circle') {
+                baseLatLngs = [layer.getLatLng()];
+            }
+
+            const newShape = {
+                id: 'shape_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                type: type,
+                name: name,
+                floor: state.currentFloor,
+                layer: layer,
+                locked: false,
+                properties: {
+                    fillColor: type === 'bounds' ? 'rgba(247, 103, 7, 0.1)' : '#0c8ce9',
+                    strokeColor: type === 'bounds' ? '#f76707' : '#0c8ce9',
+                    strokeWidth: type === 'bounds' ? 3 : 2,
+                    opacity: 1,
+                    text: type === 'text' ? name.replace('Rótulo: ', '') : '',
+                    radius: type === 'circle' ? layer.getRadius() : 0,
+                    access: 'both',
+                    category: type === 'bounds' ? 'restricted' : 'building',
+                    collisionMode: type === 'bounds' ? 'block' : 'smart',
+                    structure: 'hollow', // Oco por padrão para ser navegável internamente
+                    travelWeight: 1,
+                    capacity: 'Infinito',
+                    rotation: 0,
+                    baseLatLngs: baseLatLngs,
+                    subElements: []
+                }
+            };
+
+            if (type === 'bounds') {
+                layer.addTo(state.systemLayers.bounds);
+            } else if (type === 'poi') {
+                layer.addTo(state.systemLayers.poi);
+            } else {
+                layer.addTo(map);
+            }
+
+            layer.on('click', (e) => {
+                if (state.currentTool !== 'select') return;
+                L.DomEvent.stopPropagation(e);
+                selectShape(newShape.id);
+            });
+
+            state.shapes.push(newShape);
+            updateLayerList();
+            selectShape(newShape.id);
+            showToast(`Forma "${name}" guardada.`);
+        }
+
+        // --- SISTEMA DE ÂNCORAS E REDIMENSIONAMENTO / MANIPULAÇÃO DIRETA (BIM FIGMA) ---
+        function renderEditHandles(shape) {
+            state.systemLayers.editHandles.clearLayers();
+            if (!shape || !state.lockMapForEditing) return;
+
+            const handleIcon = L.divIcon({
+                className: 'figma-handle',
+                html: '<div class="w-3.5 h-3.5 bg-white border-2 border-[#0c8ce9] rounded-full shadow-md cursor-pointer transition transform hover:scale-125"></div>',
+                iconSize: [14, 14],
+                iconAnchor: [7, 7]
+            });
+
+            const centerIcon = L.divIcon({
+                className: 'figma-handle-center',
+                html: `<div class="w-4 h-4 bg-[#0c8ce9] border-2 border-white rounded-full shadow-lg flex items-center justify-center cursor-move transform hover:scale-110"></div>`,
+                iconSize: [16, 16],
+                iconAnchor: [8, 8]
+            });
+
+            if (shape.type === 'rect' || shape.type === 'polygon' || shape.type === 'bounds' || shape.type === 'pencil') {
+                let latlngs = shape.layer.getLatLngs();
+                // Normalizar coordenadas geográficas multinível do Leaflet
+                let coords = Array.isArray(latlngs[0]) ? (Array.isArray(latlngs[0][0]) ? latlngs[0][0] : latlngs[0]) : latlngs;
+
+                coords.forEach((coord, i) => {
+                    const marker = L.marker(coord, { icon: handleIcon, draggable: true }).addTo(state.systemLayers.editHandles);
+                    
+                    marker.on('drag', (event) => {
+                        const newLatLng = event.target.getLatLng();
+                        coords[i] = newLatLng;
+                        
+                        // Atualizar coordenadas da camada geográfica
+                        if (Array.isArray(latlngs[0])) {
+                            if (Array.isArray(latlngs[0][0])) {
+                                latlngs[0][0] = coords;
+                            } else {
+                                latlngs[0] = coords;
+                            }
+                        } else {
+                            latlngs = coords;
+                        }
+                        
+                        shape.layer.setLatLngs(latlngs);
+                        
+                        // Redefinir rotação para 0 ao remodelar quinas para evitar distorção matemática de matriz
+                        shape.properties.rotation = 0;
+                        shape.properties.baseLatLngs = [...coords];
+                        
+                        const slider = document.getElementById('prop-rotation');
+                        if (slider) {
+                            slider.value = 0;
+                            document.getElementById('val-rotation').innerText = '0°';
+                        }
+                    });
+                    
+                    marker.on('dragend', () => {
+                        updateSelectedProperties();
+                        showToast("Vértice reposicionado e guardado.");
+                    });
+                });
+            } else if (shape.type === 'circle') {
+                const center = shape.layer.getLatLng();
+                const radius = shape.layer.getRadius();
+                
+                // 1. Âncora de Centro (Mover Forma)
+                const centerMarker = L.marker(center, { icon: centerIcon, draggable: true }).addTo(state.systemLayers.editHandles);
+                
+                // Calcular ponto na borda leste do círculo
+                const metersPerDegree = 111320; 
+                const offsetLng = radius / (metersPerDegree * Math.cos(center.lat * Math.PI / 180));
+                const edgeLatLng = L.latLng(center.lat, center.lng + offsetLng);
+                
+                // 2. Âncora de Borda (Redimensionar Raio)
+                const edgeMarker = L.marker(edgeLatLng, { icon: handleIcon, draggable: true }).addTo(state.systemLayers.editHandles);
+                
+                centerMarker.on('drag', (event) => {
+                    const newCenter = event.target.getLatLng();
+                    shape.layer.setLatLng(newCenter);
+                    shape.properties.baseLatLngs = [newCenter];
+                    
+                    // Sincronizar âncora de raio
+                    const newOffsetLng = shape.layer.getRadius() / (metersPerDegree * Math.cos(newCenter.lat * Math.PI / 180));
+                    edgeMarker.setLatLng(L.latLng(newCenter.lat, newCenter.lng + newOffsetLng));
+                });
+
+                centerMarker.on('dragend', () => {
+                    updateSelectedProperties();
+                    showToast("Círculo deslocado.");
+                });
+
+                edgeMarker.on('drag', (event) => {
+                    const currentCenter = shape.layer.getLatLng();
+                    const newEdgeLatLng = event.target.getLatLng();
+                    const newRadius = currentCenter.distanceTo(newEdgeLatLng);
+                    
+                    shape.layer.setRadius(newRadius);
+                    document.getElementById('prop-radius').value = Math.round(newRadius);
+                });
+
+                edgeMarker.on('dragend', () => {
+                    updateSelectedProperties();
+                    showToast("Raio do círculo atualizado.");
+                });
+            } else if (shape.type === 'poi' || shape.type === 'text') {
+                // Para rótulos ou POIs, permitir mover diretamente arrastando a única âncora de centro
+                const center = shape.layer.getLatLng();
+                const centerMarker = L.marker(center, { icon: centerIcon, draggable: true }).addTo(state.systemLayers.editHandles);
+                
+                centerMarker.on('drag', (event) => {
+                    const newPos = event.target.getLatLng();
+                    shape.layer.setLatLng(newPos);
+                    shape.properties.baseLatLngs = [newPos];
+                });
+
+                centerMarker.on('dragend', () => {
+                    updateSelectedProperties();
+                    showToast("Elemento pontual reposicionado.");
+                });
+            }
+        }
+
+        function selectShape(id) {
+            deselectAll();
+            state.selectedId = id;
+            const shape = state.shapes.find(s => s.id === id);
+            if (!shape) return;
+
+            if (shape.layer.setStyle) {
+                shape.layer.setStyle({
+                    color: '#fcc419',
+                    weight: shape.properties.strokeWidth + 2
+                });
+            }
+
+            document.getElementById('prop-empty').classList.add('hidden');
+            document.getElementById('prop-form').classList.remove('hidden');
+
+            document.getElementById('prop-name').value = shape.name;
+            document.getElementById('prop-floor').value = shape.floor;
+            document.getElementById('prop-access').value = shape.properties.access;
+            
+            document.getElementById('prop-category').value = shape.properties.category || 'building';
+            document.getElementById('prop-collision').value = shape.properties.collisionMode || 'smart';
+            document.getElementById('prop-structure').value = shape.properties.structure || 'hollow';
+
+            const currentRotation = shape.properties.rotation || 0;
+            document.getElementById('prop-rotation').value = currentRotation;
+            document.getElementById('val-rotation').innerText = `${currentRotation}°`;
+
+            const cat = shape.properties.category || 'building';
+            const extraPanel = document.getElementById('architectural-extra-panel');
+            const editorTrigger = document.getElementById('hollow-editor-trigger');
+
+            if (['building', 'house', 'store'].includes(cat)) {
+                extraPanel.classList.remove('hidden');
+                if (shape.properties.structure === 'hollow') {
+                    editorTrigger.classList.remove('hidden');
+                } else {
+                    editorTrigger.classList.add('hidden');
+                }
+            } else {
+                extraPanel.classList.add('hidden');
+            }
+
+            document.getElementById('prop-travel-weight').value = shape.properties.travelWeight;
+            document.getElementById('val-weight').innerText = `${shape.properties.travelWeight}x`;
+            
+            const capacityVal = shape.properties.capacity;
+            document.getElementById('prop-capacity-input').value = capacityVal === 'Infinito' ? '' : capacityVal;
+            document.getElementById('val-capacity').innerText = capacityVal;
+
+            document.getElementById('prop-fill-color').value = shape.properties.fillColor;
+            document.getElementById('prop-fill-hex').value = shape.properties.fillColor;
+            document.getElementById('prop-stroke-color').value = shape.properties.strokeColor;
+            document.getElementById('prop-stroke-hex').value = shape.properties.strokeColor;
+
+            document.getElementById('prop-stroke-width').value = shape.properties.strokeWidth;
+            document.getElementById('val-stroke-width').innerText = `${shape.properties.strokeWidth}px`;
+
+            document.getElementById('prop-opacity').value = shape.properties.opacity;
+            document.getElementById('val-opacity').innerText = `${Math.round(shape.properties.opacity * 100)}%`;
+
+            const radField = document.getElementById('prop-field-radius');
+            const textField = document.getElementById('prop-field-text');
+
+            if (shape.type === 'circle') {
+                radField.classList.remove('hidden');
+                document.getElementById('prop-radius').value = Math.round(shape.layer.getRadius());
+            } else {
+                radField.classList.add('hidden');
+            }
+
+            if (shape.type === 'text') {
+                textField.classList.remove('hidden');
+                document.getElementById('prop-text-content').value = shape.properties.text;
+            } else {
+                textField.classList.add('hidden');
+            }
+
+            updateLayerListHighlight();
+            updateSubelementsListUI();
+
+            // Renderizar as âncoras se o travamento do mapa para edição estiver ativo
+            if (state.lockMapForEditing) {
+                renderEditHandles(shape);
+            }
+        }
+
+        function updateSelectedProperties() {
+            if (!state.selectedId) return;
+            const shape = state.shapes.find(s => s.id === state.selectedId);
+            if (!shape) return;
+
+            shape.name = document.getElementById('prop-name').value;
+            shape.floor = parseInt(document.getElementById('prop-floor').value) || 0;
+            shape.properties.access = document.getElementById('prop-access').value;
+            shape.properties.category = document.getElementById('prop-category').value;
+            shape.properties.collisionMode = document.getElementById('prop-collision').value;
+            shape.properties.structure = document.getElementById('prop-structure').value;
+            
+            const rotVal = parseInt(document.getElementById('prop-rotation').value) || 0;
+            applyRotation(shape, rotVal);
+
+            const w = parseInt(document.getElementById('prop-travel-weight').value) || 1;
+            shape.properties.travelWeight = w;
+            document.getElementById('val-weight').innerText = `${w}x`;
+
+            const capacityVal = document.getElementById('prop-capacity-input').value;
+            shape.properties.capacity = capacityVal ? parseInt(capacityVal) : 'Infinito';
+            document.getElementById('val-capacity').innerText = shape.properties.capacity;
+
+            shape.properties.fillColor = document.getElementById('prop-fill-hex').value;
+            shape.properties.strokeColor = document.getElementById('prop-stroke-hex').value;
+            
+            const sw = parseInt(document.getElementById('prop-stroke-width').value) || 1;
+            shape.properties.strokeWidth = sw;
+            document.getElementById('val-stroke-width').innerText = `${sw}px`;
+
+            const op = parseFloat(document.getElementById('prop-opacity').value) || 1;
+            shape.properties.opacity = op;
+            document.getElementById('val-opacity').innerText = `${Math.round(op * 100)}%`;
+
+            if (shape.type === 'circle') {
+                const r = parseFloat(document.getElementById('prop-radius').value) || 0;
+                shape.properties.radius = r;
+                shape.layer.setRadius(r);
+            }
+
+            if (shape.type === 'text') {
+                const textContent = document.getElementById('prop-text-content').value;
+                shape.properties.text = textContent;
+                shape.layer.setIcon(L.divIcon({
+                    className: 'figma-text-label',
+                    html: `<div class="px-2 py-0.5 rounded text-white text-xs font-bold whitespace-nowrap bg-black/60 shadow">${textContent}</div>`,
+                    iconSize: [100, 24],
+                    iconAnchor: [50, 12]
+                }));
+            }
+
+            if (shape.layer.setStyle) {
+                shape.layer.setStyle({
+                    fillColor: shape.properties.fillColor,
+                    color: shape.properties.strokeColor,
+                    weight: shape.properties.strokeWidth,
+                    fillOpacity: shape.properties.opacity * 0.4,
+                    opacity: shape.properties.opacity
+                });
+            }
+
+            updateLayerList();
+            renderAllSubelements();
+
+            // Sincronizar âncoras para refletir qualquer mudança manual feita nos campos de texto laterais
+            if (state.lockMapForEditing) {
+                renderEditHandles(shape);
+            }
+        }
+
+        function updateLayerListHighlight() {
+            state.shapes.forEach(s => {
+                const el = document.getElementById(`layer-row-${s.id}`);
+                if (el) {
+                    if (s.id === state.selectedId) {
+                        el.classList.add('bg-[#0c8ce9]/20', 'border-[#0c8ce9]');
+                        el.classList.remove('border-transparent');
+                    } else {
+                        el.classList.remove('bg-[#0c8ce9]/20', 'border-[#0c8ce9]');
+                        el.classList.add('border-transparent');
+                    }
+                }
+            });
+        }
+
+        function deselectAll() {
+            if (state.selectedId) {
+                const prevShape = state.shapes.find(s => s.id === state.selectedId);
+                if (prevShape && prevShape.layer.setStyle) {
+                    prevShape.layer.setStyle({
+                        color: prevShape.properties.strokeColor,
+                        weight: prevShape.properties.strokeWidth
+                    });
+                }
+                state.selectedId = null;
+            }
+            state.systemLayers.editHandles.clearLayers();
+            document.getElementById('prop-empty').classList.remove('hidden');
+            document.getElementById('prop-form').classList.add('hidden');
+            document.getElementById('subelements-list-panel').classList.add('hidden');
+            updateLayerListHighlight();
+        }
+
+        function updateLayerList() {
+            const container = document.getElementById('layer-list');
+            if (state.shapes.length === 0) {
+                container.innerHTML = `<div class="text-xs text-gray-500 text-center py-8">Nenhum elemento desenhado</div>`;
+                return;
+            }
+
+            container.innerHTML = '';
+            state.shapes.forEach(shape => {
+                const isSelected = shape.id === state.selectedId;
+                
+                let iconHtml = '';
+                if (shape.type === 'rect') iconHtml = getIconHtml('rect', 'w-4 h-4 text-[#0c8ce9]');
+                else if (shape.type === 'circle') iconHtml = getIconHtml('circle', 'w-4 h-4 text-[#fab005]');
+                else if (shape.type === 'polygon') iconHtml = getIconHtml('polygon', 'w-4 h-4 text-[#be4bdb]');
+                else if (shape.type === 'bounds') iconHtml = getIconHtml('bounds', 'w-4 h-4 text-orange-400');
+                else if (shape.type === 'poi') iconHtml = getIconHtml('poi', 'w-4 h-4 text-green-400');
+                else if (shape.type === 'text') iconHtml = getIconHtml('text', 'w-4 h-4 text-zinc-400');
+                else iconHtml = getIconHtml('pencil', 'w-4 h-4 text-sky-400');
+
+                const row = document.createElement('div');
+                row.id = `layer-row-${shape.id}`;
+                row.className = `flex items-center justify-between p-2 rounded-lg cursor-pointer transition text-xs border ${isSelected ? 'bg-[#0c8ce9]/20 border-[#0c8ce9]' : 'border-transparent hover:bg-[#343434] text-gray-300'}`;
+                
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 truncate max-w-[150px]">
+                        <span class="shrink-0">${iconHtml}</span>
+                        <span class="font-semibold truncate text-ellipsis overflow-hidden">${shape.name}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-[10px] text-gray-400 font-bold shrink-0">
+                        <span>L${shape.floor}</span>
+                        <span>🔒</span>
+                    </div>
+                `;
+
+                row.onclick = (e) => {
+                    if (state.indoorEditingParent) return;
+                    L.DomEvent.stopPropagation(e);
+                    selectShape(shape.id);
+                };
+
+                container.appendChild(row);
+            });
+        }
+
+        // --- AUXILIARES E CONVERSORES DE GEOMETRIA ---
+
+        function createTextMarker(latlng, text) {
+            const icon = L.divIcon({
+                className: 'figma-text-label',
+                html: `<div class="px-2 py-0.5 rounded text-white text-xs font-bold whitespace-nowrap bg-black/60 shadow">${text}</div>`,
+                iconSize: [100, 24],
+                iconAnchor: [50, 12]
+            });
+            return L.marker(latlng, { icon: icon });
+        }
+
+        function createPOI(latlng, name, type) {
+            const pOISVGs = {
+                store: svgIcons.store,
+                wc: svgIcons.wc,
+                elevator: svgIcons.elevator,
+                transit: svgIcons.transit,
+                restaurant: svgIcons.restaurant,
+                park: svgIcons.park,
+                monument: svgIcons.monument
+            };
+            const iconSvg = pOISVGs[type] || svgIcons.poi;
+            
+            const icon = L.divIcon({
+                className: 'poi-marker-icon',
+                html: `<div class="w-8 h-8 rounded-full bg-[#1e1e1e] border-2 border-[#0c8ce9] shadow-lg flex items-center justify-center text-white transform hover:scale-110 transition-transform">${iconSvg}</div>`,
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
+            });
+            const marker = L.marker(latlng, { icon: icon });
+            
+            saveShape('poi', marker, `${name}`);
+            
+            const shape = state.shapes[state.shapes.length - 1];
+            shape.properties.access = type;
+            shape.properties.text = name;
+        }
+
+        // --- CONTROLES E INTEGRAÇÕES PORTAL EM TEMPO REAL ---
+
+        function setupPortalFloorSelector() {
+            const container = document.getElementById('portal-floor-selector');
+            container.innerHTML = '';
+
+            const floors = [...new Set(activePortalInstance.shapes.map(s => s.floor))].sort((a, b) => a - b);
+            if (floors.length === 0) floors.push(0);
+
+            floors.forEach(fl => {
+                const btn = document.createElement('button');
+                btn.className = `flex-1 py-1 px-2.5 rounded font-black text-xs border ${fl === activePortalInstance.targetFloor ? 'bg-[#0c8ce9] text-white border-[#0c8ce9]' : 'bg-[#2c2c2c] text-gray-400 border-[#3d3d3d] hover:text-white'}`;
+                btn.innerText = `Piso ${fl}`;
+                btn.onclick = () => {
+                    showToast("Atualmente visualizando o Piso " + activePortalInstance.targetFloor, "error");
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function setupPortalSearch() {
+            const searchInput = document.getElementById('portal-search-input');
+            const resultsContainer = document.getElementById('portal-search-results');
+            
+            searchInput.value = '';
+            resultsContainer.innerHTML = '';
+            
+            searchInput.onkeyup = () => {
+                const query = searchInput.value.toLowerCase().trim();
+                resultsContainer.innerHTML = '';
+                
+                if (!query) return;
+                
+                const matches = [];
+
+                activePortalInstance.shapes.forEach(s => {
+                    const textVal = s.properties.text || '';
+                    if (s.name.toLowerCase().includes(query) || textVal.toLowerCase().includes(query)) {
+                        if (s.type !== 'bounds') matches.push({ source: s, isSub: false });
+                    }
+                    if (s.properties.subElements) {
+                        s.properties.subElements.forEach(sub => {
+                            if (sub.name.toLowerCase().includes(query)) {
+                                matches.push({ source: sub, isSub: true, parent: s });
+                            }
+                        });
+                    }
+                });
+                
+                if (matches.length === 0) {
+                    resultsContainer.innerHTML = `<div class="text-[10px] text-gray-400 italic p-1">Nenhum espaço encontrado.</div>`;
+                    return;
+                }
+                
+                matches.forEach(match => {
+                    const item = match.source;
+                    const row = document.createElement('div');
+                    row.className = "flex justify-between items-center bg-[#2c2c2c] hover:bg-[#3e3e3e] p-1.5 rounded cursor-pointer transition text-xs border border-[#3d3d3d]";
+                    
+                    const nameDisp = match.isSub ? `${item.name} (${match.parent.name})` : (item.properties?.text || item.name);
+                    const labelDisp = match.isSub ? `Sub-elemento` : `Camada`;
+
+                    row.innerHTML = `
+                        <div>
+                            <span class="font-bold text-white block">${nameDisp}</span>
+                            <span class="text-[9px] text-gray-400">${labelDisp}</span>
+                        </div>
+                        <button class="bg-[#0c8ce9] text-white font-bold px-1.5 py-0.5 rounded text-[9px]">Ir</button>
+                    `;
+                    
+                    row.onclick = () => {
+                        let targetLatLng = null;
+                        if (match.isSub) {
+                            targetLatLng = item.latlng || (item.coords ? L.latLng(item.coords[0][0], item.coords[0][1]) : null);
+                        } else {
+                            targetLatLng = item.layer.getLatLng ? item.layer.getLatLng() : item.layer.getBounds().getCenter();
+                        }
+                        
+                        if (targetLatLng) {
+                            portalMap.setView(targetLatLng, 17);
+                            portalActiveDestination = targetLatLng; // Reter destino dinâmico
+                            if (portalSimulatedLocation) {
+                                calculatePortalRoute(portalSimulatedLocation, targetLatLng, nameDisp);
+                            } else {
+                                L.popup().setLatLng(targetLatLng).setContent(`<b class="text-xs text-[#1e1e1e]">${nameDisp}</b>`).openOn(portalMap);
+                            }
+                        }
+                    };
+                    resultsContainer.appendChild(row);
+                });
+            };
+        }
+
+        // Simulação e GPS real em tempo real
+        function setupPortalInteractiveNavigation() {
+            const gpsBtn = document.getElementById('btn-portal-toggle-gps');
+            const routeTypeSelect = document.getElementById('portal-route-type');
+
+            // Alterar dinamicamente o guiamento (múltiplas rotas)
+            routeTypeSelect.onchange = () => {
+                if (portalSimulatedLocation && portalActiveDestination) {
+                    calculatePortalRoute(portalSimulatedLocation, portalActiveDestination, "Destino");
+                }
+            };
+
+            // Rastreamento GPS Real
+            gpsBtn.onclick = () => {
+                if (portalWatchId) {
+                    navigator.geolocation.clearWatch(portalWatchId);
+                    portalWatchId = null;
+                    gpsBtn.className = "w-full bg-[#2c2c2c] hover:bg-[#3e3e3e] text-sky-400 border border-[#3e3e3e] py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2";
+                    gpsBtn.querySelector('span').innerText = "Ligar GPS em Tempo Real";
+                    showToast("Rastreamento real por satélite desligado.");
+                } else {
+                    if (!navigator.geolocation) {
+                        showToast("O GPS não é suportado pelo seu dispositivo.", "error");
+                        return;
+                    }
+                    showToast("A sincronizar com satélites de alta órbita...", "success");
+                    
+                    portalWatchId = navigator.geolocation.watchPosition(
+                        (position) => {
+                            const latlng = L.latLng(position.coords.latitude, position.coords.longitude);
+                            portalSimulatedLocation = latlng;
+                            
+                            // Atualizar indicador visual de posição do utilizador
+                            if (portalMap.userPosMarker) portalMap.removeLayer(portalMap.userPosMarker);
+                            portalMap.userPosMarker = L.circleMarker(latlng, {
+                                radius: 8,
+                                fillColor: '#0c8ce9',
+                                color: '#fff',
+                                weight: 2,
+                                fillOpacity: 1
+                            }).addTo(portalMap);
+                            portalMap.userPosMarker.bindTooltip("A sua Posição Real", { permanent: true, className: 'text-[9px] font-bold bg-black text-[#0c8ce9] rounded px-1' }).openTooltip();
+                            
+                            // Ajustar dinamicamente se houver rota ativa
+                            if (portalActiveDestination) {
+                                calculatePortalRoute(latlng, portalActiveDestination, "Destino Sincronizado");
+                            }
+                        },
+                        (error) => {
+                            showToast("Falha ao ler sinal de GPS. Usando modo de simulação interativa.", "error");
+                        },
+                        { enableHighAccuracy: true, maximumAge: 1000 }
+                    );
+
+                    gpsBtn.className = "w-full bg-[#22c55e]/20 text-[#22c55e] border border-[#22c55e] py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 animate-pulse";
+                    gpsBtn.querySelector('span').innerText = "GPS Ativo (Acompanhando)";
+                }
+            };
+
+            document.getElementById('portal-hud-cancel').onclick = () => {
+                portalSystemLayers.route.clearLayers();
+                document.getElementById('portal-navigation-hud').classList.add('hidden');
+                portalSimulatedLocation = null;
+                portalActiveDestination = null;
+                if (portalMap.userPosMarker) {
+                    portalMap.removeLayer(portalMap.userPosMarker);
+                    portalMap.userPosMarker = null;
+                }
+                showToast("Simulação de rota cancelada.");
+            };
+
+            // Clique no ecrã simula deslocação manual para teste imediato de rota dinâmica
+            portalMap.off('click');
+            portalMap.on('click', (e) => {
+                if (activePortalInstance.bounds && !activePortalInstance.bounds.contains(e.latlng)) {
+                    showToast("Clique fora do perímetro estabelecido para esta instância!", "error");
+                    return;
+                }
+
+                if (!portalSimulatedLocation) {
+                    portalSimulatedLocation = e.latlng;
+                    showToast("Posição simulada definida. Escolha um destino para traçar o percurso.", "success");
+                    
+                    if (portalMap.userPosMarker) portalMap.removeLayer(portalMap.userPosMarker);
+                    portalMap.userPosMarker = L.circleMarker(e.latlng, {
+                        radius: 8,
+                        fillColor: '#0c8ce9',
+                        color: '#fff',
+                        weight: 2,
+                        fillOpacity: 1
+                    }).addTo(portalMap);
+                    portalMap.userPosMarker.bindTooltip("Você está aqui (Simulação)", { permanent: true, className: 'text-[9px] font-bold bg-black text-[#0c8ce9] rounded px-1' }).openTooltip();
+                } else {
+                    portalActiveDestination = e.latlng;
+                    calculatePortalRoute(portalSimulatedLocation, e.latlng, "Destino");
+                }
+            });
+        }
+
+        function calculatePortalRoute(start, end, destName = "Destino") {
+            const routeMode = document.getElementById('portal-route-type').value;
+            
+            // Gerar rota clonando as formas para manipulação temporária sem afetar o estado global
+            let shapesToUse = activePortalInstance.shapes.map(s => {
+                return {
+                    ...s,
+                    properties: { ...s.properties }
+                };
+            });
+            
+            if (routeMode === 'accessibility') {
+                // Bloquear escadas temporariamente no cálculo de acessibilidade
+                shapesToUse = shapesToUse.map(s => {
+                    if (s.properties && s.properties.access === 'stairs') {
+                        s.properties.collisionMode = 'block';
+                    }
+                    return s;
+                });
+                showToast("A calcular rota priorizando caminhos acessíveis...");
+            }
+
+            const pathPoints = generateIntelligentPath(
+                start, 
+                end, 
+                shapesToUse, 
+                activePortalInstance.targetFloor,
+                activePortalInstance.bounds,
+                routeMode
+            );
+
+            portalSystemLayers.route.clearLayers();
+
+            const routeLine = L.polyline(pathPoints, {
+                color: '#22c55e',
+                weight: 6,
+                opacity: 0.95,
+                dashArray: '8, 8'
+            }).addTo(portalSystemLayers.route);
+
+            const destMarker = L.circleMarker(end, {
+                radius: 7,
+                fillColor: '#22c55e',
+                color: '#fff',
+                weight: 2,
+                fillOpacity: 1
+            }).addTo(portalSystemLayers.route);
+            destMarker.bindTooltip(destName, { permanent: true, className: 'text-[9px] font-bold bg-emerald-950 border-0 text-emerald-400 rounded px-1' }).openTooltip();
+
+            const hud = document.getElementById('portal-navigation-hud');
+            hud.classList.remove('hidden');
+            document.getElementById('portal-hud-direction').innerText = `Siga o guiamento. Travessia segura de edifícios apenas pelas portas perimetrais.`;
+            document.getElementById('portal-hud-floor').innerText = `Piso Ativo: ${activePortalInstance.targetFloor}`;
+
+            showToast("Navegação interior de alta precisão estabelecida!", "success");
+        }
+
+        // Fechar Portal Standalone
+        document.getElementById('btn-close-portal').onclick = () => {
+            if (portalWatchId) {
+                navigator.geolocation.clearWatch(portalWatchId);
+                portalWatchId = null;
+            }
+            portalModal.classList.add('hidden');
+            activePortalInstance = null;
+            portalSystemLayers.route.clearLayers();
+            portalSimulatedLocation = null;
+            portalActiveDestination = null;
+            if (portalMap.userPosMarker) {
+                portalMap.removeLayer(portalMap.userPosMarker);
+                portalMap.userPosMarker = null;
+            }
+            document.getElementById('portal-navigation-hud').classList.add('hidden');
+        };
+
+        // Copiar iFrame e Endpoint API no Portal Standalone
+        document.getElementById('portal-copy-iframe').onclick = () => {
+            const mockIframe = `<iframe src="https://figmamap.enterprise/embed/${activePortalInstance.id}?theme=${activePortalInstance.theme}" width="100%" height="600" style="border:0; border-radius:12px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3)">`;
+            const el = document.createElement('textarea');
+            el.value = mockIframe;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            showToast("iFrame de Incorporação copiado com sucesso!", "success");
+        };
+
+        document.getElementById('portal-copy-api').onclick = () => {
+            const apiPayload = {
+                instanceId: activePortalInstance.id,
+                title: activePortalInstance.title,
+                description: activePortalInstance.desc,
+                theme: activePortalInstance.theme,
+                accessRule: activePortalInstance.accessRule,
+                routingEnabled: activePortalInstance.allowRouting,
+                shapesCount: activePortalInstance.shapes.length,
+                shapes: activePortalInstance.shapes.map(s => ({
+                    type: s.type,
+                    name: s.name,
+                    floor: s.floor,
+                    category: s.properties.category,
+                    collision: s.properties.collisionMode,
+                    rotation: s.properties.rotation,
+                    subElements: s.properties.subElements || []
+                }))
+            };
+            const el = document.createElement('textarea');
+            el.value = JSON.stringify(apiPayload, null, 2);
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            showToast("Payload JSON da API CAD/BIM copiado!", "success");
+        };
+    </script>
+</body>
+</html>
